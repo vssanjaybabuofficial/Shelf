@@ -181,6 +181,8 @@ private struct ReaderToolbar: ToolbarContent {
                 }
                 .pickerStyle(.inline)
                 Divider()
+                PageTurnToggles()
+                Divider()
                 Button("Zoom In") { model.zoomIn() }
                 Button("Zoom Out") { model.zoomOut() }
                 Button("Fit to Window") { model.zoomToFit() }
@@ -225,5 +227,16 @@ private struct GoToPageView: View {
               (1...max(model.pageCount, 1)).contains(number) else { return }
         model.go(toPage: number - 1)
         model.showGoToPage = false
+    }
+}
+
+/// Quick switches for the page-turn effect, mirrored in Settings.
+private struct PageTurnToggles: View {
+    @AppStorage(ReaderPreferences.animationKey) private var animates = true
+    @AppStorage(ReaderPreferences.soundKey) private var playsSound = true
+
+    var body: some View {
+        Toggle("Page Turn Animation", isOn: $animates)
+        Toggle("Page Turn Sound", isOn: $playsSound)
     }
 }

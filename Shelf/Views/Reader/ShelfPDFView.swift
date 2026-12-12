@@ -7,6 +7,127 @@ final class ShelfPDFView: PDFView {
     var menuItemsProvider: ((PDFAnnotation?) -> [NSMenuItem])?
 
     private var pendingHit: PDFAnnotation?
+    private var turnOverlay: PageCurlOverlayView?
+    private var scrollAccumulator: CGFloat = 0
+    private var gestureDidTurn = false
+    private var lastWheelTurn: TimeInterval = 0
+
+    // MARK: Page turning
+
+    /// Single Page and Two Pages layouts behave like a book: pages turn instead of scroll.
+    var isPagedLayout: Bool { displayMode == .singlePage || displayMode == .twoUp }
+
+    /// Runs `change`; if it moved to another page in a book layout, plays the
+    /// page-turn sound and curls the old page away to reveal the new one.
+    func turnPage(animated: Bool = true, _ change: () -> Void) {
+        finishTurn()
+        guard isPagedLayout, window != nil, let document, let startPage = currentPage else {
+            change()
+            return
+        }
+        let before = document.index(for: startPage)
+        let wantsCurl = animated
+            && ReaderPreferences.animatesPageTurns
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let oldSnapshot = wantsCurl ? PageSnapshot.capture(self) : nil
+
+        change()
+
+        guard let endPage = currentPage else { return }
+        let after = document.index(for: endPage)
+        guard after != before else { return }
+        if ReaderPreferences.playsPageTurnSound { PageTurnSound.shared.play() }
+
+        guard let oldSnapshot else { return }
+        layoutDocumentView()
+        guard let newSnapshot = PageSnapshot.capture(self) else { return }
+        let overlay = PageCurlOverlayView(frame: bounds, from: oldSnapshot, to: newSnapshot, forward: after > before)
+        overlay.autoresizingMask = [.width, .height]
+        addSubview(overlay)
+        turnOverlay = overlay
+        overlay.run { [weak self, weak overlay] in
+            if let self, self.turnOverlay === overlay { self.turnOverlay = nil }
+        }
+    }
+
+    func finishTurn() {
+        turnOverlay?.finish()
+        turnOverlay = nil
+    }
+
+    var isTurning: Bool { turnOverlay != nil }
+
+    func turnForward() { turnPage { goToNextPage(nil) } }
+    func turnBackward() { turnPage { goToPreviousPage(nil) } }
+
+    /// True when the whole page fits, so there is nothing to scroll within it.
+    private var pageFitsInView: Bool {
+        guard let documentView else { return true }
+        return documentView.frame.height <= bounds.height + 2 && documentView.frame.width <= bounds.width + 2
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard isPagedLayout, let key = event.charactersIgnoringModifiers?.unicodeScalars.first else {
+            super.keyDown(with: event)
+            return
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        switch Int(key.value) {
+        case NSRightArrowFunctionKey where modifiers.isEmpty, NSPageDownFunctionKey:
+            turnForward()
+        case NSLeftArrowFunctionKey where modifiers.isEmpty, NSPageUpFunctionKey:
+            turnBackward()
+        case NSDownArrowFunctionKey where modifiers.isEmpty && pageFitsInView:
+            turnForward()
+        case NSUpArrowFunctionKey where modifiers.isEmpty && pageFitsInView:
+            turnBackward()
+        case 0x20 where modifiers.isEmpty:
+            turnForward()
+        case 0x20 where modifiers == .shift:
+            turnBackward()
+        default:
+            super.keyDown(with: event)
+        }
+    }
+
+    /// In book layouts a swipe or scroll turns one page per gesture.
+    override func scrollWheel(with event: NSEvent) {
+        guard isPagedLayout, pageFitsInView else {
+            super.scrollWheel(with: event)
+            return
+        }
+        guard event.momentumPhase.isEmpty else { return }
+        let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
+
+        if event.hasPreciseScrollingDeltas {
+            if event.phase.contains(.began) {
+                scrollAccumulator = 0
+                gestureDidTurn = false
+            }
+            scrollAccumulator += delta
+            if !gestureDidTurn, abs(scrollAccumulator) > 40 {
+                gestureDidTurn = true
+                scrollAccumulator < 0 ? turnForward() : turnBackward()
+            }
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+                scrollAccumulator = 0
+                gestureDidTurn = false
+            }
+        } else {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard delta != 0, now - lastWheelTurn > 0.25 else { return }
+            lastWheelTurn = now
+            delta < 0 ? turnForward() : turnBackward()
+        }
+    }
+
+    override func swipe(with event: NSEvent) {
+        guard isPagedLayout, event.deltaX != 0 else {
+            super.swipe(with: event)
+            return
+        }
+        event.deltaX < 0 ? turnForward() : turnBackward()
+    }
 
     override func mouseDown(with event: NSEvent) {
         pendingHit = event.clickCount == 1 ? shelfAnnotation(at: event) : nil

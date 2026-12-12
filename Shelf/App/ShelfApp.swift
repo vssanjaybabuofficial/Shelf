@@ -42,6 +42,10 @@ struct ShelfApp: App {
         .defaultSize(width: 1100, height: 850)
         .modelContainer(container)
         .environment(\.libraryPaths, paths)
+
+        Settings {
+            SettingsView()
+        }
     }
 }
 

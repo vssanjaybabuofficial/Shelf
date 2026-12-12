@@ -4,18 +4,21 @@ import SwiftData
 import SwiftUI
 
 enum ReaderLayout: String, CaseIterable, Identifiable {
-    case continuous, singlePage, twoUpContinuous, twoUp
+    case singlePage, twoUp, continuous, twoUpContinuous
 
     var id: Self { self }
 
     var label: String {
         switch self {
+        case .singlePage: "Book: Single Page"
+        case .twoUp: "Book: Two Pages"
         case .continuous: "Continuous Scroll"
-        case .singlePage: "Single Page"
         case .twoUpContinuous: "Two Pages, Scrolling"
-        case .twoUp: "Two Pages"
         }
     }
+
+    /// Book layouts turn pages with a curl animation and sound.
+    var turnsPages: Bool { self == .singlePage || self == .twoUp }
 
     var symbol: String {
         switch self {
@@ -101,7 +104,7 @@ final class ReaderModel {
         self.document = document
         self.pageCount = document?.pageCount ?? 0
         self.outline = OutlineItem.build(from: document)
-        self.layout = ReaderLayout(rawValue: UserDefaults.standard.string(forKey: "readerLayout") ?? "") ?? .continuous
+        self.layout = ReaderLayout(rawValue: UserDefaults.standard.string(forKey: "readerLayout") ?? "") ?? .singlePage
         self.lastColor = HighlightColor(rawValue: UserDefaults.standard.string(forKey: "lastHighlightColor") ?? "") ?? .yellow
         configureView()
     }
@@ -151,6 +154,7 @@ final class ReaderModel {
     }
 
     func close() {
+        pdfView.finishTurn()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         guard isBookAlive else { return }
@@ -178,16 +182,16 @@ final class ReaderModel {
 
     func go(toPage index: Int) {
         guard let page = document?.page(at: index) else { return }
-        pdfView.go(to: page)
+        pdfView.turnPage { pdfView.go(to: page) }
     }
 
     func go(to destination: PDFDestination?) {
         guard let destination else { return }
-        pdfView.go(to: destination)
+        pdfView.turnPage { pdfView.go(to: destination) }
     }
 
-    func nextPage() { pdfView.goToNextPage(nil) }
-    func previousPage() { pdfView.goToPreviousPage(nil) }
+    func nextPage() { pdfView.turnForward() }
+    func previousPage() { pdfView.turnBackward() }
 
     func zoomIn() {
         pdfView.autoScales = false
@@ -235,6 +239,7 @@ final class ReaderModel {
 
     private func showSearchResult() {
         guard searchResults.indices.contains(searchIndex) else { return }
+        pdfView.finishTurn()
         let selection = searchResults[searchIndex]
         pdfView.setCurrentSelection(selection, animate: true)
         pdfView.go(to: selection)
@@ -287,10 +292,12 @@ final class ReaderModel {
 
     func reveal(_ annotation: BookAnnotation) {
         if let page = document?.page(at: annotation.pageIndex) {
-            if let rect = annotation.rects.first {
-                pdfView.go(to: rect.insetBy(dx: 0, dy: -60), on: page)
-            } else {
-                pdfView.go(to: page)
+            pdfView.turnPage {
+                if let rect = annotation.rects.first {
+                    pdfView.go(to: rect.insetBy(dx: 0, dy: -60), on: page)
+                } else {
+                    pdfView.go(to: page)
+                }
             }
         }
         select(annotationID: annotation.id)

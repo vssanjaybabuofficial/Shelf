@@ -22,7 +22,11 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 
 ### Reader
 - Each book opens in its own window. Shelf remembers the page and zoom you left it at.
-- Continuous, single-page and two-page layouts.
+- **Pages turn like a real book.** In the *Book* layouts (single page or two pages), the page corner lifts and curls over to show the next page, with a shadow and a paper-coloured back where the print shows through faintly. Turning back plays the curl in reverse.
+- **Page-turn sound:** a soft paper rustle, generated in code, with a few variations so it doesn't repeat exactly.
+- Turn pages with ← / →, Space / ⇧Space, a trackpad swipe, the scroll wheel, ⌘[ / ⌘], or the toolbar. Jumping to a bookmark, a chapter or a page turns too.
+- Switch the animation and sound on or off, and set the volume, in **Settings (⌘,)** or from the View Options menu. Respects *Reduce Motion*.
+- Book layouts plus continuous-scroll layouts.
 - Page thumbnails, the book's table of contents, find in book (⌘F / ⌘G), and go to page (⌥⌘G).
 
 ### Highlights and notes
@@ -43,7 +47,8 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 | Toggle bookmark | ⌘D |
 | Find in book / next / previous | ⌘F / ⌘G / ⇧⌘G |
 | Go to page | ⌥⌘G |
-| Previous / next page | ⌘[ / ⌘] |
+| Turn page | ← / →, Space / ⇧Space, swipe, ⌘[ / ⌘] |
+| Settings (page turn animation & sound) | ⌘, |
 | Zoom in / out / fit | ⌘= / ⌘- / ⌘0 |
 | Export highlights | ⇧⌘E |
 | Show library | ⇧⌘L |
@@ -76,6 +81,7 @@ The unit tests (Swift Testing) cover:
 - deleting books together with their annotations and bookmarks
 - converting selected text into stored annotations
 - Markdown export
+- the page-curl snapshot, turn direction and animation frames, and the page-turn sound generator
 
 ## How it works
 
@@ -85,6 +91,8 @@ The unit tests (Swift Testing) cover:
   - `Covers/` holds the cover images.
   - `Library.store` is the database.
 - Highlights are saved as page rectangles in the database. They are drawn onto the page when a book is open and never written back into the PDF.
+- **Page curl:** Shelf takes a picture of the visible pages before and after a turn. It then animates Core Image's page-curl-with-shadow effect between the two pictures in a layer that sits on top of the page and redraws on every screen refresh.
+- **Page-turn sound:** made in code from shaped, filtered noise: a swoosh, a paper crinkle, and a soft flap as the page lands. No audio files are bundled.
 
 ```
 Shelf/
