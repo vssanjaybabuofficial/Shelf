@@ -1,0 +1,50 @@
+name: Shelf
+options:
+  bundleIdPrefix: app.shelf
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: NO
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Shelf:
+    type: application
+    platform: macOS
+    sources: [Shelf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.shelf.Shelf
+        PRODUCT_NAME: Shelf
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Shelf
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.books
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  ShelfTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [ShelfTests]
+    dependencies:
+      - target: Shelf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.shelf.ShelfTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Shelf:
+    build:
+      targets:
+        Shelf: all
+        ShelfTests: [test]
+    test:
+      targets: [ShelfTests]
+    run:
+      config: Debug

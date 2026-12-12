@@ -1,0 +1,389 @@
+import AppKit
+import PDFKit
+import SwiftData
+import SwiftUI
+
+enum ReaderLayout: String, CaseIterable, Identifiable {
+    case continuous, singlePage, twoUpContinuous, twoUp
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .continuous: "Continuous Scroll"
+        case .singlePage: "Single Page"
+        case .twoUpContinuous: "Two Pages, Scrolling"
+        case .twoUp: "Two Pages"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .continuous: "rectangle.split.1x2"
+        case .singlePage: "rectangle.portrait"
+        case .twoUpContinuous: "rectangle.split.2x2"
+        case .twoUp: "book"
+        }
+    }
+
+    var displayMode: PDFDisplayMode {
+        switch self {
+        case .continuous: .singlePageContinuous
+        case .singlePage: .singlePage
+        case .twoUpContinuous: .twoUpContinuous
+        case .twoUp: .twoUp
+        }
+    }
+}
+
+struct OutlineItem: Identifiable {
+    let id = UUID()
+    let title: String
+    let destination: PDFDestination?
+    let children: [OutlineItem]?
+
+    static func build(from document: PDFDocument?) -> [OutlineItem] {
+        guard let root = document?.outlineRoot else { return [] }
+        return items(under: root)
+    }
+
+    private static func items(under node: PDFOutline) -> [OutlineItem] {
+        (0..<node.numberOfChildren).compactMap { node.child(at: $0) }.map { child in
+            let kids = items(under: child)
+            return OutlineItem(
+                title: child.label ?? "Untitled",
+                destination: child.destination,
+                children: kids.isEmpty ? nil : kids
+            )
+        }
+    }
+}
+
+/// State and behaviour for one open book.
+@MainActor
+@Observable
+final class ReaderModel {
+    let book: Book
+    @ObservationIgnored let pdfView = ShelfPDFView()
+    @ObservationIgnored let document: PDFDocument?
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var rendered: [UUID: [PDFAnnotation]] = [:]
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var didRestore = false
+
+    let pageCount: Int
+    let outline: [OutlineItem]
+    var currentPageIndex = 0
+    var hasSelection = false
+    var selectedAnnotationID: UUID?
+    var showInspector = false
+    var showGoToPage = false
+    var searchText = ""
+    var searchResults: [PDFSelection] = []
+    var searchIndex = 0
+    var searchFocusRequest = 0
+
+    var layout: ReaderLayout {
+        didSet {
+            pdfView.displayMode = layout.displayMode
+            UserDefaults.standard.set(layout.rawValue, forKey: "readerLayout")
+        }
+    }
+
+    var lastColor: HighlightColor {
+        didSet { UserDefaults.standard.set(lastColor.rawValue, forKey: "lastHighlightColor") }
+    }
+
+    init(book: Book, documentURL: URL, context: ModelContext) {
+        self.book = book
+        self.context = context
+        let document = PDFDocument(url: documentURL)
+        self.document = document
+        self.pageCount = document?.pageCount ?? 0
+        self.outline = OutlineItem.build(from: document)
+        self.layout = ReaderLayout(rawValue: UserDefaults.standard.string(forKey: "readerLayout") ?? "") ?? .continuous
+        self.lastColor = HighlightColor(rawValue: UserDefaults.standard.string(forKey: "lastHighlightColor") ?? "") ?? .yellow
+        configureView()
+    }
+
+    private var isBookAlive: Bool { book.modelContext != nil && !book.isDeleted }
+
+    // MARK: Setup
+
+    private func configureView() {
+        pdfView.document = document
+        pdfView.autoScales = true
+        pdfView.displayMode = layout.displayMode
+        pdfView.displaysPageBreaks = true
+        pdfView.backgroundColor = .underPageBackgroundColor
+        pdfView.onAnnotationClick = { [weak self] annotation in
+            guard let self, let id = AnnotationMapper.shelfID(of: annotation) else { return }
+            self.select(annotationID: id)
+        }
+        pdfView.menuItemsProvider = { [weak self] hit in
+            self?.contextMenuItems(for: hit) ?? []
+        }
+
+        for annotation in book.annotations { render(annotation) }
+
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .PDFViewPageChanged, object: pdfView, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pageDidChange() }
+        })
+        observers.append(center.addObserver(forName: .PDFViewSelectionChanged, object: pdfView, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.selectionDidChange() }
+        })
+    }
+
+    /// Jump to the saved page and zoom. Called once the view is in a window.
+    func restorePosition() {
+        guard !didRestore, let document, document.pageCount > 0 else { return }
+        didRestore = true
+        if let zoom = book.zoom {
+            pdfView.autoScales = false
+            pdfView.scaleFactor = CGFloat(zoom)
+        }
+        let index = min(max(book.lastPageIndex, 0), document.pageCount - 1)
+        if let page = document.page(at: index) { pdfView.go(to: page) }
+        currentPageIndex = index
+        book.lastOpened = .now
+        try? context.save()
+    }
+
+    func close() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
+        guard isBookAlive else { return }
+        book.zoom = pdfView.autoScales ? nil : Double(pdfView.scaleFactor)
+        try? context.save()
+    }
+
+    private func pageDidChange() {
+        guard didRestore, let document, let page = pdfView.currentPage else { return }
+        let index = document.index(for: page)
+        guard index != NSNotFound else { return }
+        currentPageIndex = index
+        if isBookAlive {
+            book.lastPageIndex = index
+            book.lastOpened = .now
+        }
+    }
+
+    private func selectionDidChange() {
+        let text = pdfView.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        hasSelection = !text.isEmpty
+    }
+
+    // MARK: Navigation
+
+    func go(toPage index: Int) {
+        guard let page = document?.page(at: index) else { return }
+        pdfView.go(to: page)
+    }
+
+    func go(to destination: PDFDestination?) {
+        guard let destination else { return }
+        pdfView.go(to: destination)
+    }
+
+    func nextPage() { pdfView.goToNextPage(nil) }
+    func previousPage() { pdfView.goToPreviousPage(nil) }
+
+    func zoomIn() {
+        pdfView.autoScales = false
+        pdfView.zoomIn(nil)
+    }
+
+    func zoomOut() {
+        pdfView.autoScales = false
+        pdfView.zoomOut(nil)
+    }
+
+    func zoomToFit() { pdfView.autoScales = true }
+
+    // MARK: Search
+
+    func performSearch() {
+        guard let document else { return }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { clearSearch(); return }
+        let results = document.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive])
+        for result in results { result.color = NSColor.systemOrange.withAlphaComponent(0.5) }
+        searchResults = results
+        pdfView.highlightedSelections = results
+        searchIndex = 0
+        showSearchResult()
+    }
+
+    func clearSearch() {
+        searchResults = []
+        searchIndex = 0
+        pdfView.highlightedSelections = nil
+    }
+
+    func nextResult() {
+        guard !searchResults.isEmpty else { return }
+        searchIndex = (searchIndex + 1) % searchResults.count
+        showSearchResult()
+    }
+
+    func previousResult() {
+        guard !searchResults.isEmpty else { return }
+        searchIndex = (searchIndex - 1 + searchResults.count) % searchResults.count
+        showSearchResult()
+    }
+
+    private func showSearchResult() {
+        guard searchResults.indices.contains(searchIndex) else { return }
+        let selection = searchResults[searchIndex]
+        pdfView.setCurrentSelection(selection, animate: true)
+        pdfView.go(to: selection)
+    }
+
+    // MARK: Annotations
+
+    var sortedAnnotations: [BookAnnotation] {
+        book.annotations.sorted { ($0.pageIndex, -$0.topY) < ($1.pageIndex, -$1.topY) }
+    }
+
+    var selectedAnnotation: BookAnnotation? {
+        guard let selectedAnnotationID else { return nil }
+        return book.annotations.first { $0.id == selectedAnnotationID }
+    }
+
+    /// Turns the current text selection into stored annotations (one per page).
+    func addMarkup(_ kind: MarkupKind, color: HighlightColor? = nil, openNote: Bool = false) {
+        guard let document, let selection = pdfView.currentSelection else { return }
+        let captures = AnnotationMapper.capture(selection, in: document)
+        guard !captures.isEmpty else { return }
+        let color = color ?? lastColor
+        lastColor = color
+
+        var created: [BookAnnotation] = []
+        for capture in captures {
+            let annotation = BookAnnotation(
+                kind: kind,
+                color: color,
+                pageIndex: capture.pageIndex,
+                rects: capture.rects,
+                quotedText: capture.text
+            )
+            context.insert(annotation)
+            annotation.book = book
+            render(annotation)
+            created.append(annotation)
+        }
+        pdfView.clearSelection()
+        hasSelection = false
+        try? context.save()
+
+        if openNote, let first = created.first { select(annotationID: first.id) }
+    }
+
+    func select(annotationID: UUID) {
+        selectedAnnotationID = annotationID
+        showInspector = true
+    }
+
+    func reveal(_ annotation: BookAnnotation) {
+        if let page = document?.page(at: annotation.pageIndex) {
+            if let rect = annotation.rects.first {
+                pdfView.go(to: rect.insetBy(dx: 0, dy: -60), on: page)
+            } else {
+                pdfView.go(to: page)
+            }
+        }
+        select(annotationID: annotation.id)
+    }
+
+    /// Redraws an annotation after its kind, colour or note changed.
+    func refresh(_ annotation: BookAnnotation) {
+        render(annotation)
+        try? context.save()
+    }
+
+    func delete(_ annotation: BookAnnotation) {
+        if selectedAnnotationID == annotation.id { selectedAnnotationID = nil }
+        removeRendered(annotation.id)
+        context.delete(annotation)
+        try? context.save()
+    }
+
+    private func render(_ annotation: BookAnnotation) {
+        removeRendered(annotation.id)
+        guard let page = document?.page(at: annotation.pageIndex) else { return }
+        let drawn = AnnotationMapper.pdfAnnotations(
+            kind: annotation.kind,
+            color: annotation.color,
+            rects: annotation.rects,
+            id: annotation.id,
+            note: annotation.note
+        )
+        for item in drawn { page.addAnnotation(item) }
+        rendered[annotation.id] = drawn
+    }
+
+    private func removeRendered(_ id: UUID) {
+        for item in rendered[id] ?? [] { item.page?.removeAnnotation(item) }
+        rendered[id] = nil
+    }
+
+    private func contextMenuItems(for hit: PDFAnnotation?) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        if hasSelection {
+            let highlight = NSMenuItem(title: "Highlight", action: nil, keyEquivalent: "")
+            highlight.image = NSImage(systemSymbolName: "highlighter", accessibilityDescription: nil)
+            let submenu = NSMenu()
+            for color in HighlightColor.allCases {
+                submenu.addItem(ClosureMenuItem(color.label, image: color.swatch) { [weak self] in
+                    self?.addMarkup(.highlight, color: color)
+                })
+            }
+            highlight.submenu = submenu
+            items.append(highlight)
+            items.append(ClosureMenuItem("Underline", image: NSImage(systemSymbolName: "underline", accessibilityDescription: nil)) { [weak self] in
+                self?.addMarkup(.underline)
+            })
+            items.append(ClosureMenuItem("Strikethrough", image: NSImage(systemSymbolName: "strikethrough", accessibilityDescription: nil)) { [weak self] in
+                self?.addMarkup(.strikeOut)
+            })
+            items.append(ClosureMenuItem("Highlight and Add Note", image: NSImage(systemSymbolName: "note.text.badge.plus", accessibilityDescription: nil)) { [weak self] in
+                self?.addMarkup(.highlight, openNote: true)
+            })
+        }
+        if let hit, let id = AnnotationMapper.shelfID(of: hit),
+           let annotation = book.annotations.first(where: { $0.id == id }) {
+            items.append(ClosureMenuItem("Edit Annotation…") { [weak self] in self?.select(annotationID: id) })
+            items.append(ClosureMenuItem("Delete Annotation") { [weak self] in self?.delete(annotation) })
+        }
+        return items
+    }
+
+    // MARK: Bookmarks
+
+    var sortedBookmarks: [Bookmark] {
+        book.bookmarks.sorted { $0.pageIndex < $1.pageIndex }
+    }
+
+    var isCurrentPageBookmarked: Bool {
+        book.bookmarks.contains { $0.pageIndex == currentPageIndex }
+    }
+
+    func toggleBookmark() {
+        if let existing = book.bookmarks.first(where: { $0.pageIndex == currentPageIndex }) {
+            context.delete(existing)
+        } else {
+            let bookmark = Bookmark(pageIndex: currentPageIndex)
+            context.insert(bookmark)
+            bookmark.book = book
+        }
+        try? context.save()
+    }
+
+    func delete(_ bookmark: Bookmark) {
+        context.delete(bookmark)
+        try? context.save()
+    }
+
+    func save() { try? context.save() }
+}
