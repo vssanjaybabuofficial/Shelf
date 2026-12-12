@@ -18,6 +18,8 @@ See SPEC.md §Reader. Pages changed instantly, and the default layout was contin
 - **Gestures:** horizontal swipes follow the fingers (right-to-left = next page) regardless of the natural-scrolling setting. Vertical scrolling follows the content (scroll down = next). Each gesture turns one page and inertia is ignored. Events are caught for the reader window before PDFView's internal scroll view takes them.
 - **Home:** a toolbar button and ⇧⌘L go back to the library and close the reader. The position is saved.
 
+- **Smooth animation:** each curl frame is rendered on the GPU directly into a Metal layer, and only over the page area. The page images are uploaded to the GPU once per turn, and the curl effect is warmed up when a book opens. Frames are shown in the same screen update as the page change, so nothing flashes at the start. At the end the last frame holds briefly and fades into the live page, which PDFView may still be drawing. Page shadows are off so the animated pages and the live page look identical.
+
 ## Success Criteria
 - In a Book layout, → shows the curl and lands on the next page. ← curls back. At the first or last page nothing happens.
 - Each turn plays the sound when it is enabled, and stays silent when it is disabled.
@@ -34,6 +36,7 @@ See SPEC.md §Reader. Pages changed instantly, and the default layout was contin
   - zooming in turning fitting off
   - real scroll-wheel events and three-finger swipe events turning pages
   - continuous layouts still scrolling
+  - GPU frames matching CPU frames (not flipped), and the overlay sitting exactly over the page
 
 ## Boundaries
 No new dependencies and no audio files bundled.

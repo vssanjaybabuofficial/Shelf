@@ -95,7 +95,7 @@ final class ShelfPDFView: PDFView {
         layoutDocumentView()
         guard let newSnapshot = PageSnapshot.capture(self) else { return }
         let overlay = PageCurlOverlayView(frame: bounds, from: oldSnapshot, to: newSnapshot, forward: after > before)
-        overlay.autoresizingMask = [.width, .height]
+        overlay.frame = overlay.frame(inViewBounds: bounds, flipped: isFlipped)
         addSubview(overlay)
         turnOverlay = overlay
         overlay.run { [weak self, weak overlay] in

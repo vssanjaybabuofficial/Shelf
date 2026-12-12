@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Metal
 import PDFKit
 import Testing
 @testable import Shelf
@@ -88,7 +89,13 @@ struct PageCurlTests {
         #expect(pageIndex == 1)
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             #expect(pdfView.isTurning)
-            #expect(pdfView.subviews.contains { $0 is PageCurlOverlayView })
+            let overlay = try #require(pdfView.subviews.first { $0 is PageCurlOverlayView })
+            // The overlay sits exactly over the page.
+            let page = pdfView.currentPage!
+            let pageRect = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page)
+            #expect(abs(overlay.frame.midX - pageRect.midX) < 2)
+            #expect(abs(overlay.frame.midY - pageRect.midY) < 2)
+            #expect(abs(overlay.frame.width - pageRect.width) < 2)
         }
 
         pdfView.turnBackward() // finishes the running turn first
@@ -124,6 +131,42 @@ struct PageCurlTests {
             #expect(Self.difference(middle, old.image) > 0.01, "the middle of the turn is a curl, not either page")
             #expect(Self.difference(middle, new.image) > 0.01)
         }
+    }
+
+    @Test func gpuFramesMatchCPUFramesTheRightWayUp() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let old = try #require(PageSnapshot.capture(pdfView))
+        pdfView.goToNextPage(nil)
+        pdfView.layoutDocumentView()
+        let new = try #require(PageSnapshot.capture(pdfView))
+        let overlay = PageCurlOverlayView(frame: pdfView.bounds, from: old, to: new, forward: true)
+
+        let region = overlay.region
+        #expect(region.width < CGFloat(old.image.width), "the overlay covers only the page, not the whole window")
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(region.width), height: Int(region.height), mipmapped: false)
+        descriptor.usage = [.renderTarget, .shaderWrite, .shaderRead]
+        descriptor.storageMode = .shared
+        let texture = try #require(device.makeTexture(descriptor: descriptor))
+
+        for progress in [0.0, 0.4] {
+            #expect(overlay.encodeFrame(progress: progress, into: texture))
+            let gpu = try #require(Self.image(from: texture))
+            let cpu = try #require(overlay.renderFrame(progress: progress, cropToRegion: true))
+            #expect(Self.difference(gpu, cpu) < 0.03, "GPU frame at \(progress) should match the CPU frame (not flipped)")
+        }
+    }
+
+    private static func image(from texture: MTLTexture) -> CGImage? {
+        let bytesPerRow = texture.width * 4
+        var bytes = [UInt8](repeating: 0, count: bytesPerRow * texture.height)
+        texture.getBytes(&bytes, bytesPerRow: bytesPerRow, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        return CGImage(
+            width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        )
     }
 
     /// Mean absolute brightness difference over a sparse grid of pixels, 0…1.

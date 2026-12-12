@@ -120,6 +120,10 @@ final class ReaderModel {
         pdfView.displayMode = layout.displayMode
         pdfView.displaysPageBreaks = true
         pdfView.backgroundColor = .underPageBackgroundColor
+        // The curl snapshot draws pages without a shadow; keep the live view identical
+        // so there is no jump when the animation hands over to the real page.
+        pdfView.pageShadowsEnabled = false
+        DispatchQueue.main.async { PageCurlOverlayView.prewarm() }
         pdfView.onAnnotationClick = { [weak self] annotation in
             guard let self, let id = AnnotationMapper.shelfID(of: annotation) else { return }
             self.select(annotationID: id)
