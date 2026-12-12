@@ -24,7 +24,10 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 - Each book opens in its own window. Shelf remembers the page and zoom you left it at.
 - **Pages turn like a real book.** In the *Book* layouts (single page or two pages), the page corner lifts and curls over to show the next page, with a shadow and a paper-coloured back where the print shows through faintly. Turning back plays the curl in reverse.
 - **Page-turn sound:** a soft paper rustle, generated in code, with a few variations so it doesn't repeat exactly.
-- Turn pages with ← / →, Space / ⇧Space, a trackpad swipe, the scroll wheel, ⌘[ / ⌘], or the toolbar. Jumping to a bookmark, a chapter or a page turns too.
+- **The whole page fits the window**, with no scrolling up and down, and it refits as you resize. In *Book: Two Pages* the whole spread fits.
+- Turn pages by **swiping right-to-left** for the next page (left-to-right to go back), by swiping up or down, with the scroll wheel, ← / →, Space / ⇧Space, ⌘[ / ⌘], or the toolbar. Each gesture turns exactly one page, whatever your natural-scrolling setting. Jumping to a bookmark, a chapter or a page turns too.
+- Zoom in to read small print. While zoomed, scrolling moves around the page. *Fit to Window* (⌘0) brings the whole page back.
+- **Home button** (⇧⌘L) takes you back to the library. Your place is saved.
 - Switch the animation and sound on or off, and set the volume, in **Settings (⌘,)** or from the View Options menu. Respects *Reduce Motion*.
 - Book layouts plus continuous-scroll layouts.
 - Page thumbnails, the book's table of contents, find in book (⌘F / ⌘G), and go to page (⌥⌘G).
@@ -51,7 +54,7 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 | Settings (page turn animation & sound) | ⌘, |
 | Zoom in / out / fit | ⌘= / ⌘- / ⌘0 |
 | Export highlights | ⇧⌘E |
-| Show library | ⇧⌘L |
+| Back to library (Home) | ⇧⌘L |
 
 ## Building
 

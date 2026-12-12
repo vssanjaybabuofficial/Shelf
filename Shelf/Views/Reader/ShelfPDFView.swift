@@ -8,9 +8,61 @@ final class ShelfPDFView: PDFView {
 
     private var pendingHit: PDFAnnotation?
     private var turnOverlay: PageCurlOverlayView?
-    private var scrollAccumulator: CGFloat = 0
+    private var eventMonitor: Any?
+    private var scrollAccumulator = CGSize.zero
     private var gestureDidTurn = false
     private var lastWheelTurn: TimeInterval = 0
+
+    enum TurnDirection: Equatable { case forward, backward }
+
+    // MARK: Fitting the page to the window
+
+    /// In book layouts the whole page (or spread) is scaled to fit the window,
+    /// and refitted as the window is resized. Zooming in turns this off.
+    var fitsPageToWindow = true {
+        didSet { applyFit() }
+    }
+
+    override var displayMode: PDFDisplayMode {
+        didSet { applyFit() }
+    }
+
+    override func layout() {
+        super.layout()
+        applyFit()
+    }
+
+    /// Book layouts: scale so the whole page fits. Scroll layouts: fit the width.
+    func applyFit() {
+        guard fitsPageToWindow else { return }
+        guard isPagedLayout else {
+            if !autoScales { autoScales = true }
+            return
+        }
+        guard let scale = fittingScale(), scale.isFinite, scale > 0 else { return }
+        if autoScales { autoScales = false }
+        if abs(scaleFactor - scale) > 0.002 { scaleFactor = scale }
+    }
+
+    /// The scale at which the current page (or two-page spread) fits entirely in the view.
+    func fittingScale() -> CGFloat? {
+        guard let page = currentPage ?? document?.page(at: 0) else { return nil }
+        let box = page.bounds(for: displayBox)
+        let sideways = page.rotation % 180 != 0
+        let pageSize = CGSize(width: sideways ? box.height : box.width, height: sideways ? box.width : box.height)
+        guard pageSize.width > 0, pageSize.height > 0 else { return nil }
+
+        let pagesAcross: CGFloat = displayMode == .twoUp ? 2 : 1
+        let margins = pageBreakMargins
+        let padding: CGFloat = 12
+        let availableWidth = bounds.width - padding * 2
+        let availableHeight = bounds.height - padding * 2
+        guard availableWidth > 50, availableHeight > 50 else { return nil }
+
+        let neededWidth = (pageSize.width + margins.left + margins.right) * pagesAcross
+        let neededHeight = pageSize.height + margins.top + margins.bottom
+        return min(availableWidth / neededWidth, availableHeight / neededHeight)
+    }
 
     // MARK: Page turning
 
@@ -38,6 +90,7 @@ final class ShelfPDFView: PDFView {
         guard after != before else { return }
         if ReaderPreferences.playsPageTurnSound { PageTurnSound.shared.play() }
 
+        applyFit() // pages can differ in size
         guard let oldSnapshot else { return }
         layoutDocumentView()
         guard let newSnapshot = PageSnapshot.capture(self) else { return }
@@ -60,17 +113,113 @@ final class ShelfPDFView: PDFView {
     func turnForward() { turnPage { goToNextPage(nil) } }
     func turnBackward() { turnPage { goToPreviousPage(nil) } }
 
-    /// True when the whole page fits, so there is nothing to scroll within it.
-    private var pageFitsInView: Bool {
-        guard let documentView else { return true }
-        return documentView.frame.height <= bounds.height + 2 && documentView.frame.width <= bounds.width + 2
+    func turn(_ direction: TurnDirection) {
+        direction == .forward ? turnForward() : turnBackward()
     }
 
-    override func keyDown(with event: NSEvent) {
-        guard isPagedLayout, let key = event.charactersIgnoringModifiers?.unicodeScalars.first else {
-            super.keyDown(with: event)
-            return
+    /// True when the whole page fits, so there is nothing to scroll within it.
+    var pageFitsInView: Bool {
+        guard let documentView else { return true }
+        let visible = documentView.visibleRect
+        return documentView.bounds.height <= visible.height + 2 && documentView.bounds.width <= visible.width + 2
+    }
+
+    // MARK: Gestures and keys
+
+    /// Which way a scroll or swipe turns the page.
+    /// Horizontal: follows the fingers (swipe right-to-left = next page), whatever the
+    /// natural-scrolling setting. Vertical: follows the content (scroll down/swipe up = next page).
+    nonisolated static func turnDirection(deltaX: CGFloat, deltaY: CGFloat, invertedFromDevice: Bool) -> TurnDirection? {
+        if abs(deltaX) > abs(deltaY) {
+            let finger = invertedFromDevice ? deltaX : -deltaX
+            if finger < 0 { return .forward }
+            if finger > 0 { return .backward }
+            return nil
         }
+        if deltaY < 0 { return .forward }
+        if deltaY > 0 { return .backward }
+        return nil
+    }
+
+    /// PDFView's internal scroll view receives scroll events directly, so the reader
+    /// watches its window's events instead of overriding scrollWheel.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
+        eventMonitor = nil
+        guard window != nil else { return }
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .keyDown]) { [weak self] event in
+            // Local monitors run on the main thread, inside the app's event loop.
+            nonisolated(unsafe) let event = event
+            let handled = MainActor.assumeIsolated { self?.handle(event) ?? false }
+            return handled ? nil : event
+        }
+        applyFit()
+    }
+
+    /// Returns true if the event turned (or was absorbed by) a page turn.
+    func handle(_ event: NSEvent) -> Bool {
+        guard isPagedLayout, event.window === window, document != nil else { return false }
+        switch event.type {
+        case .scrollWheel:
+            guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
+            return handleScroll(event)
+        case .swipe:
+            guard bounds.contains(convert(event.locationInWindow, from: nil)), event.deltaX != 0 else { return false }
+            // For swipe events deltaX is +1 for a swipe to the left.
+            turn(event.deltaX > 0 ? .forward : .backward)
+            return true
+        case .keyDown:
+            return handleKey(event)
+        default:
+            return false
+        }
+    }
+
+    /// One page per gesture on a trackpad or Magic Mouse; one per notch on a wheel.
+    /// When zoomed in (page larger than the window) scrolling moves around the page instead.
+    private func handleScroll(_ event: NSEvent) -> Bool {
+        guard pageFitsInView else { return false }
+        guard event.momentumPhase.isEmpty else { return true } // swallow inertia after a turn
+
+        if event.hasPreciseScrollingDeltas {
+            if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+                scrollAccumulator = .zero
+                gestureDidTurn = false
+            }
+            scrollAccumulator.width += event.scrollingDeltaX
+            scrollAccumulator.height += event.scrollingDeltaY
+            if !gestureDidTurn, max(abs(scrollAccumulator.width), abs(scrollAccumulator.height)) > 30,
+               let direction = Self.turnDirection(
+                   deltaX: scrollAccumulator.width,
+                   deltaY: scrollAccumulator.height,
+                   invertedFromDevice: event.isDirectionInvertedFromDevice
+               ) {
+                gestureDidTurn = true
+                turn(direction)
+            }
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) || event.phase.isEmpty {
+                scrollAccumulator = .zero
+                gestureDidTurn = false
+            }
+        } else {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - lastWheelTurn > 0.25,
+                  let direction = Self.turnDirection(
+                      deltaX: event.scrollingDeltaX,
+                      deltaY: event.scrollingDeltaY,
+                      invertedFromDevice: event.isDirectionInvertedFromDevice
+                  ) else { return true }
+            lastWheelTurn = now
+            turn(direction)
+        }
+        return true
+    }
+
+    private func handleKey(_ event: NSEvent) -> Bool {
+        guard let responder = window?.firstResponder as? NSView,
+              responder === self || responder.isDescendant(of: self),
+              let key = event.charactersIgnoringModifiers?.unicodeScalars.first else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch Int(key.value) {
         case NSRightArrowFunctionKey where modifiers.isEmpty, NSPageDownFunctionKey:
@@ -86,47 +235,9 @@ final class ShelfPDFView: PDFView {
         case 0x20 where modifiers == .shift:
             turnBackward()
         default:
-            super.keyDown(with: event)
+            return false
         }
-    }
-
-    /// In book layouts a swipe or scroll turns one page per gesture.
-    override func scrollWheel(with event: NSEvent) {
-        guard isPagedLayout, pageFitsInView else {
-            super.scrollWheel(with: event)
-            return
-        }
-        guard event.momentumPhase.isEmpty else { return }
-        let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
-
-        if event.hasPreciseScrollingDeltas {
-            if event.phase.contains(.began) {
-                scrollAccumulator = 0
-                gestureDidTurn = false
-            }
-            scrollAccumulator += delta
-            if !gestureDidTurn, abs(scrollAccumulator) > 40 {
-                gestureDidTurn = true
-                scrollAccumulator < 0 ? turnForward() : turnBackward()
-            }
-            if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
-                scrollAccumulator = 0
-                gestureDidTurn = false
-            }
-        } else {
-            let now = ProcessInfo.processInfo.systemUptime
-            guard delta != 0, now - lastWheelTurn > 0.25 else { return }
-            lastWheelTurn = now
-            delta < 0 ? turnForward() : turnBackward()
-        }
-    }
-
-    override func swipe(with event: NSEvent) {
-        guard isPagedLayout, event.deltaX != 0 else {
-            super.swipe(with: event)
-            return
-        }
-        event.deltaX < 0 ? turnForward() : turnBackward()
+        return true
     }
 
     override func mouseDown(with event: NSEvent) {

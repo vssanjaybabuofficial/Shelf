@@ -85,6 +85,7 @@ final class ReaderModel {
     var searchResults: [PDFSelection] = []
     var searchIndex = 0
     var searchFocusRequest = 0
+    var goHomeRequest = 0
 
     var layout: ReaderLayout {
         didSet {
@@ -143,8 +144,11 @@ final class ReaderModel {
         guard !didRestore, let document, document.pageCount > 0 else { return }
         didRestore = true
         if let zoom = book.zoom {
+            pdfView.fitsPageToWindow = false
             pdfView.autoScales = false
             pdfView.scaleFactor = CGFloat(zoom)
+        } else {
+            pdfView.applyFit()
         }
         let index = min(max(book.lastPageIndex, 0), document.pageCount - 1)
         if let page = document.page(at: index) { pdfView.go(to: page) }
@@ -158,7 +162,7 @@ final class ReaderModel {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         guard isBookAlive else { return }
-        book.zoom = pdfView.autoScales ? nil : Double(pdfView.scaleFactor)
+        book.zoom = pdfView.fitsPageToWindow ? nil : Double(pdfView.scaleFactor)
         try? context.save()
     }
 
@@ -167,6 +171,7 @@ final class ReaderModel {
         let index = document.index(for: page)
         guard index != NSNotFound else { return }
         currentPageIndex = index
+        pdfView.applyFit()
         if isBookAlive {
             book.lastPageIndex = index
             book.lastOpened = .now
@@ -194,16 +199,19 @@ final class ReaderModel {
     func previousPage() { pdfView.turnBackward() }
 
     func zoomIn() {
+        pdfView.fitsPageToWindow = false
         pdfView.autoScales = false
         pdfView.zoomIn(nil)
     }
 
     func zoomOut() {
+        pdfView.fitsPageToWindow = false
         pdfView.autoScales = false
         pdfView.zoomOut(nil)
     }
 
-    func zoomToFit() { pdfView.autoScales = true }
+    /// Book layouts: whole page in the window. Scroll layouts: fit the width.
+    func zoomToFit() { pdfView.fitsPageToWindow = true }
 
     // MARK: Search
 

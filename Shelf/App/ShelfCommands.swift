@@ -15,8 +15,14 @@ struct ShelfCommands: Commands {
             Button("Import PDFs…") { showImporter?.wrappedValue = true }
                 .keyboardShortcut("o")
                 .disabled(showImporter == nil)
-            Button("Show Library") { openWindow(id: WindowID.library) }
-                .keyboardShortcut("l", modifiers: [.command, .shift])
+            Button(reader == nil ? "Show Library" : "Back to Library") {
+                if let reader {
+                    reader.goHomeRequest += 1
+                } else {
+                    openWindow(id: WindowID.library)
+                }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .shift])
         }
 
         CommandGroup(replacing: .textEditing) {

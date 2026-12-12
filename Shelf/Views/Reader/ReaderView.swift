@@ -50,6 +50,8 @@ private struct ReaderContainer: View {
 struct ReaderView: View {
     @Bindable var model: ReaderModel
     @FocusState private var searchFocused: Bool
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         NavigationSplitView {
@@ -74,7 +76,7 @@ struct ReaderView: View {
         }
         .navigationTitle(model.book.title)
         .navigationSubtitle(model.pageCount > 0 ? "Page \(model.currentPageIndex + 1) of \(model.pageCount)" : "")
-        .toolbar { ReaderToolbar(model: model) }
+        .toolbar { ReaderToolbar(model: model, goHome: goHome) }
         .searchable(text: $model.searchText, placement: .toolbar, prompt: "Find in Book")
         .searchFocused($searchFocused)
         .onSubmit(of: .search) { model.performSearch() }
@@ -89,14 +91,28 @@ struct ReaderView: View {
             model.restorePosition()
         }
         .onDisappear { model.close() }
+        .onChange(of: model.goHomeRequest) { goHome() }
+    }
+
+    /// Back to the library. The reading position is saved, so reopening resumes here.
+    private func goHome() {
+        model.close()
+        openWindow(id: WindowID.library)
+        dismissWindow()
     }
 }
 
 private struct ReaderToolbar: ToolbarContent {
     @Bindable var model: ReaderModel
+    let goHome: () -> Void
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
+            Button(action: goHome) {
+                Label("Library", systemImage: "house")
+            }
+            .help("Back to Library (⇧⌘L)")
+
             Button { model.previousPage() } label: {
                 Label("Previous Page", systemImage: "chevron.up")
             }
