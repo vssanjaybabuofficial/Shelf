@@ -150,6 +150,14 @@ enum CompanionPrompt {
         """
     }
 
+    static func summarizeSection(text: String, scope: String) -> String {
+        """
+        Summarize \(scope): a one-sentence overview, then 4 to 6 short bullet points in reading order.
+
+        \(CompanionContext.clip(text))
+        """
+    }
+
     static func summarizeChunk(text: String, part: Int, of total: Int) -> String {
         """
         This is part \(part) of \(total) of a chapter. Summarize its key points in 3 to 5 short bullet points:

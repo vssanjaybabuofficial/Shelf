@@ -22,7 +22,7 @@
 - [x] 1. Delta spec, SPEC.md backlog, task list
 - [x] 2. CompanionContext + CompanionAvailability (pure logic) with tests
   - Verify: CompanionContextTests green
-- [ ] 3. CompanionEngine: on-device LanguageModelSession, streaming, chunked summaries, cancellation
+- [x] 3. CompanionEngine: on-device LanguageModelSession, streaming, chunked summaries, cancellation
   - Verify: build passes with zero warnings
 - [ ] 4. CompanionModel + CompanionPanel, inspector mode switch, toolbar ✨ and Companion menu
   - Verify: manual — panel opens with ⇧⌘A, actions stream

@@ -95,6 +95,7 @@ struct CompanionContextTests {
         #expect(CompanionPrompt.explain(selection: "entropy", context: "ctx text").contains("ctx text"))
         #expect(CompanionPrompt.define(term: "ephemeral", context: "ctx").contains("ephemeral"))
         #expect(CompanionPrompt.summarizePage(text: "PAGE BODY").contains("PAGE BODY"))
+        #expect(CompanionPrompt.summarizeSection(text: "SECTION", scope: "chapter 2").contains("Summarize chapter 2"))
         #expect(CompanionPrompt.summarizeChunk(text: "CHUNK", part: 2, of: 3).contains("part 2 of 3"))
         #expect(CompanionPrompt.combine(summaries: ["one", "two"], scope: "this chapter").contains("- two"))
         #expect(CompanionPrompt.recap(text: "EARLIER").contains("EARLIER"))
