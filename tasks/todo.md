@@ -20,7 +20,7 @@
 # V1.1 — Reading Companion (SPEC-ai-companion.md, branch feat/ai-reading-companion)
 
 - [x] 1. Delta spec, SPEC.md backlog, task list
-- [ ] 2. CompanionContext + CompanionAvailability (pure logic) with tests
+- [x] 2. CompanionContext + CompanionAvailability (pure logic) with tests
   - Verify: CompanionContextTests green
 - [ ] 3. CompanionEngine: on-device LanguageModelSession, streaming, chunked summaries, cancellation
   - Verify: build passes with zero warnings
