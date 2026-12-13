@@ -10,6 +10,10 @@ struct ShelfCommands: Commands {
     @FocusedValue(\.showImporter) private var showImporter
     @Environment(\.openWindow) private var openWindow
 
+    private var companionEnabled: Bool {
+        reader != nil && CompanionAvailability.isSupportedOS
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("Import PDFs…") { showImporter?.wrappedValue = true }
@@ -73,6 +77,27 @@ struct ShelfCommands: Commands {
             }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(reader == nil)
+        }
+
+        if CompanionAvailability.isSupportedOS {
+            CommandMenu("Companion") {
+                Button("Show Reading Companion") { reader?.toggleCompanion() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .disabled(!companionEnabled)
+                Divider()
+                Button("Explain Selection") { reader?.askCompanion(.explain) }
+                    .keyboardShortcut("e", modifiers: [.command, .control])
+                    .disabled(!companionEnabled || reader?.hasSelection != true)
+                Button("Define Selection") { reader?.askCompanion(.define) }
+                    .disabled(!companionEnabled || reader?.hasSelection != true)
+                Divider()
+                Button("Summarize Page") { reader?.askCompanion(.summarizePage) }
+                    .disabled(!companionEnabled)
+                Button("Summarize Chapter") { reader?.askCompanion(.summarizeChapter) }
+                    .disabled(!companionEnabled)
+                Button("Recap Where I Left Off") { reader?.askCompanion(.recap) }
+                    .disabled(!companionEnabled)
+            }
         }
 
         CommandMenu("Go") {

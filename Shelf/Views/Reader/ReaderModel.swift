@@ -39,6 +39,18 @@ enum ReaderLayout: String, CaseIterable, Identifiable {
     }
 }
 
+enum InspectorMode: String, CaseIterable, Identifiable {
+    case annotation, companion
+
+    var id: Self { self }
+}
+
+/// A chapter start from the PDF outline.
+struct ChapterStart: Equatable {
+    let page: Int
+    let title: String
+}
+
 struct OutlineItem: Identifiable {
     let id = UUID()
     let title: String
@@ -48,6 +60,27 @@ struct OutlineItem: Identifiable {
     static func build(from document: PDFDocument?) -> [OutlineItem] {
         guard let root = document?.outlineRoot else { return [] }
         return items(under: root)
+    }
+
+    /// Page starts used to find "the current chapter". Top-level entries are used, plus the
+    /// second level when the top level is too coarse (for example a few "Part" entries).
+    static func chapterStarts(from document: PDFDocument?) -> [ChapterStart] {
+        guard let document, let root = document.outlineRoot else { return [] }
+        func starts(under node: PDFOutline) -> [ChapterStart] {
+            (0..<node.numberOfChildren).compactMap { node.child(at: $0) }.compactMap { child in
+                guard let page = child.destination?.page else { return nil }
+                let index = document.index(for: page)
+                return index == NSNotFound ? nil : ChapterStart(page: index, title: child.label ?? "")
+            }
+        }
+        var result = starts(under: root)
+        if result.count < 3 {
+            for index in 0..<root.numberOfChildren {
+                if let child = root.child(at: index) { result += starts(under: child) }
+            }
+        }
+        var seen = Set<Int>()
+        return result.sorted { $0.page < $1.page }.filter { seen.insert($0.page).inserted }
     }
 
     private static func items(under node: PDFOutline) -> [OutlineItem] {
@@ -76,6 +109,9 @@ final class ReaderModel {
 
     let pageCount: Int
     let outline: [OutlineItem]
+    let chapterStarts: [ChapterStart]
+    @ObservationIgnored let companion = CompanionModel()
+    var inspectorMode: InspectorMode = .annotation
     var currentPageIndex = 0
     var hasSelection = false
     var selectedAnnotationID: UUID?
@@ -105,9 +141,11 @@ final class ReaderModel {
         self.document = document
         self.pageCount = document?.pageCount ?? 0
         self.outline = OutlineItem.build(from: document)
+        self.chapterStarts = OutlineItem.chapterStarts(from: document)
         self.layout = ReaderLayout(rawValue: UserDefaults.standard.string(forKey: "readerLayout") ?? "") ?? .singlePage
         self.lastColor = HighlightColor(rawValue: UserDefaults.standard.string(forKey: "lastHighlightColor") ?? "") ?? .yellow
         configureView()
+        companion.reader = self
     }
 
     private var isBookAlive: Bool { book.modelContext != nil && !book.isDeleted }
@@ -162,6 +200,7 @@ final class ReaderModel {
     }
 
     func close() {
+        companion.cancel()
         pdfView.finishTurn()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
@@ -271,8 +310,18 @@ final class ReaderModel {
     /// Turns the current text selection into stored annotations (one per page).
     func addMarkup(_ kind: MarkupKind, color: HighlightColor? = nil, openNote: Bool = false) {
         guard let document, let selection = pdfView.currentSelection else { return }
-        let captures = AnnotationMapper.capture(selection, in: document)
-        guard !captures.isEmpty else { return }
+        let created = addMarkup(captures: AnnotationMapper.capture(selection, in: document), kind: kind, color: color)
+        guard !created.isEmpty else { return }
+        pdfView.clearSelection()
+        hasSelection = false
+        if openNote, let first = created.first { select(annotationID: first.id) }
+    }
+
+    /// Stores annotations for already-captured text (one per page). The note, if any,
+    /// goes on the first one.
+    @discardableResult
+    func addMarkup(captures: [CapturedMarkup], kind: MarkupKind, color: HighlightColor? = nil, note: String? = nil) -> [BookAnnotation] {
+        guard !captures.isEmpty, isBookAlive else { return [] }
         let color = color ?? lastColor
         lastColor = color
 
@@ -285,21 +334,43 @@ final class ReaderModel {
                 rects: capture.rects,
                 quotedText: capture.text
             )
+            if created.isEmpty, let note, !note.isEmpty { annotation.note = note }
             context.insert(annotation)
             annotation.book = book
             render(annotation)
             created.append(annotation)
         }
-        pdfView.clearSelection()
-        hasSelection = false
         try? context.save()
-
-        if openNote, let first = created.first { select(annotationID: first.id) }
+        return created
     }
 
     func select(annotationID: UUID) {
         selectedAnnotationID = annotationID
+        inspectorMode = .annotation
         showInspector = true
+    }
+
+    // MARK: Companion
+
+    func showCompanion() {
+        guard CompanionAvailability.isSupportedOS else { return }
+        inspectorMode = .companion
+        showInspector = true
+        companion.refreshAvailability()
+    }
+
+    func toggleCompanion() {
+        if showInspector && inspectorMode == .companion {
+            showInspector = false
+        } else {
+            showCompanion()
+        }
+    }
+
+    /// Opens the companion and runs an action on it.
+    func askCompanion(_ action: CompanionAction) {
+        showCompanion()
+        companion.run(action)
     }
 
     func reveal(_ annotation: BookAnnotation) {
@@ -369,6 +440,15 @@ final class ReaderModel {
             items.append(ClosureMenuItem("Highlight and Add Note", image: NSImage(systemSymbolName: "note.text.badge.plus", accessibilityDescription: nil)) { [weak self] in
                 self?.addMarkup(.highlight, openNote: true)
             })
+            if CompanionAvailability.isSupportedOS {
+                items.append(.separator())
+                items.append(ClosureMenuItem("Explain with Companion", image: NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)) { [weak self] in
+                    self?.askCompanion(.explain)
+                })
+                items.append(ClosureMenuItem("Define with Companion", image: NSImage(systemSymbolName: "character.book.closed", accessibilityDescription: nil)) { [weak self] in
+                    self?.askCompanion(.define)
+                })
+            }
         }
         if let hit, let id = AnnotationMapper.shelfID(of: hit),
            let annotation = book.annotations.first(where: { $0.id == id }) {
