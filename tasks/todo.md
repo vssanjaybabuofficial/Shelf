@@ -24,7 +24,7 @@
   - Verify: CompanionContextTests green
 - [x] 3. CompanionEngine: on-device LanguageModelSession, streaming, chunked summaries, cancellation
   - Verify: build passes with zero warnings
-- [ ] 4. CompanionModel + CompanionPanel, inspector mode switch, toolbar ✨ and Companion menu
+- [x] 4. CompanionModel + CompanionPanel, inspector mode switch, toolbar ✨ and Companion menu
   - Verify: manual — panel opens with ⇧⌘A, actions stream
 - [ ] 5. Explain/Define in context menu, Save as Note, Copy
   - Verify: manual — saved note persists across relaunch and appears in export

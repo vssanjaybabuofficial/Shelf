@@ -70,8 +70,8 @@ struct ReaderView: View {
                 }
             }
             .inspector(isPresented: $model.showInspector) {
-                AnnotationInspector(model: model)
-                    .inspectorColumnWidth(min: 250, ideal: 290, max: 420)
+                ReaderInspector(model: model)
+                    .inspectorColumnWidth(min: 260, ideal: 320, max: 460)
             }
         }
         .navigationTitle(model.book.title)
@@ -99,6 +99,34 @@ struct ReaderView: View {
         model.close()
         openWindow(id: WindowID.library)
         dismissWindow()
+    }
+}
+
+/// The trailing inspector: annotation editor, and on macOS 26+ the reading companion.
+private struct ReaderInspector: View {
+    @Bindable var model: ReaderModel
+
+    var body: some View {
+        if CompanionAvailability.isSupportedOS {
+            VStack(spacing: 0) {
+                Picker("Inspector", selection: $model.inspectorMode) {
+                    Label("Annotation", systemImage: "highlighter").tag(InspectorMode.annotation)
+                    Label("Companion", systemImage: "sparkles").tag(InspectorMode.companion)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(8)
+                Divider()
+                switch model.inspectorMode {
+                case .annotation:
+                    AnnotationInspector(model: model)
+                case .companion:
+                    CompanionPanel(reader: model)
+                }
+            }
+        } else {
+            AnnotationInspector(model: model)
+        }
     }
 }
 
@@ -207,7 +235,20 @@ private struct ReaderToolbar: ToolbarContent {
             }
             .help("Page layout and zoom")
 
-            Button { model.showInspector.toggle() } label: {
+            if CompanionAvailability.isSupportedOS {
+                Button { model.toggleCompanion() } label: {
+                    Label("Reading Companion", systemImage: "sparkles")
+                }
+                .help("Reading companion: explain, summarize and ask, privately on this Mac (⇧⌘A)")
+            }
+
+            Button {
+                if model.showInspector && model.inspectorMode == .companion {
+                    model.inspectorMode = .annotation
+                } else {
+                    model.showInspector.toggle()
+                }
+            } label: {
                 Label("Annotation Inspector", systemImage: "sidebar.trailing")
             }
             .help("Show or hide the annotation inspector")
