@@ -122,6 +122,17 @@ final class StdioTransport: MCPTransport, @unchecked Sendable {
         }
     }
 
+    /// Stops the server immediately, without waiting. Used when the app quits.
+    func terminateNow() {
+        let (process, input) = state.withLock { state -> (Process?, FileHandle?) in
+            state.closedByUs = true
+            defer { state.input = nil }
+            return (state.process, state.input)
+        }
+        try? input?.close()
+        if let process, process.isRunning { process.terminate() }
+    }
+
     private func receiveStdout(_ data: Data) {
         let (lines, continuation) = state.withLock { state -> ([Data], AsyncThrowingStream<Data, Error>.Continuation?) in
             state.stdoutBuffer.append(data)
