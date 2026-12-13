@@ -1,6 +1,6 @@
 # Spec Delta: Reading Companion (on-device AI)
 
-Status: proposed
+Status: implemented
 
 ## Objective
 Add a private, offline AI reading companion to the reader. It is built on Apple's Foundation Models framework (`SystemLanguageModel`, the on-device model). Readers can understand difficult passages, catch up on a chapter, and pick up where they left off, without anything leaving the Mac. Other PDF readers (Preview, Skim, PDF Expert) don't offer this.

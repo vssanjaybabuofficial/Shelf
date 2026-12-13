@@ -28,4 +28,4 @@
   - Verify: manual — panel opens with ⇧⌘A, actions stream
 - [x] 5. Explain/Define in context menu, Save as Note, Copy
   - Verify: manual — saved note persists across relaunch and appears in export
-- [ ] 6. Fold delta into SPEC.md (V1.1), final build + tests, push branch
+- [x] 6. Fold delta into SPEC.md (V1.1), final build + tests, push branch
