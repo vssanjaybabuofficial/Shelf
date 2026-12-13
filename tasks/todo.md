@@ -36,7 +36,7 @@
 - [x] 2. JSONValue, MCPClient (JSON-RPC), MCPTransport, SSEParser with mock-transport tests
 - [x] 3. StdioTransport + HTTPTransport with tests
 - [x] 4. MCPServerConfig, MCPConfigStore (Keychain secrets), JSON importer, MCPServerManager
-- [ ] 5. Settings TabView: MCP Servers tab (list, editor, paste JSON, test connection)
+- [x] 5. Settings TabView: MCP Servers tab (list, editor, paste JSON, test connection)
 - [ ] 6. JSONSchemaConverter, MCPModelTool, ToolApproval, companion Ask with tools
 - [ ] 7. Voice: VoiceArgumentResolver, Voice settings, read aloud + dictate buttons, mic usage string
 - [ ] 8. Fold delta into SPEC.md (V1.2), final build + tests

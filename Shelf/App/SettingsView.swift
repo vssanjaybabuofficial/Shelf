@@ -1,6 +1,18 @@
 import SwiftUI
 
 struct SettingsView: View {
+    var body: some View {
+        TabView {
+            ReadingSettingsView()
+                .tabItem { Label("Reading", systemImage: "book") }
+            MCPSettingsView()
+                .tabItem { Label("MCP Servers", systemImage: "server.rack") }
+        }
+    }
+}
+
+/// The page-turning settings from V1.
+struct ReadingSettingsView: View {
     @AppStorage(ReaderPreferences.animationKey) private var animates = true
     @AppStorage(ReaderPreferences.soundKey) private var playsSound = true
     @AppStorage(ReaderPreferences.volumeKey) private var volume = 0.6

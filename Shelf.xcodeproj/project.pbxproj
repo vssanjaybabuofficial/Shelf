@@ -39,6 +39,7 @@
 		74B6937777A0737080C716CD /* CoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D8EDFD0A924356B278D0CE /* CoverService.swift */; };
 		8310A1CFF1D4B4FB8723C17B /* AnnotationMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77EF679247B68760662CCC82 /* AnnotationMapper.swift */; };
 		84AE055E5442DE942C826C06 /* CoverImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455BB8DD0EFC375762E13848 /* CoverImageView.swift */; };
+		8C369DFB1EE42AC468CFC30A /* MCPSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EC42ECA995F8801D5EAA865 /* MCPSettingsView.swift */; };
 		8F77C0CBBC3E5A3FA89E51F4 /* CompanionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CA7601FA8BF792CE3C979C /* CompanionPanel.swift */; };
 		91FA501707CE1E1605BCDCA8 /* PDFKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D55DFE6FC3E46750AC903E /* PDFKitViews.swift */; };
 		991B9D09D34BBFC8621E4661 /* ReaderPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36BD01EDAF4816CF75F8412C /* ReaderPreferences.swift */; };
@@ -81,6 +82,7 @@
 		07EBAE722DB487099053DCD2 /* Fixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fixtures.swift; sourceTree = "<group>"; };
 		0C0E7BA48C467728FC88470C /* CompanionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionModel.swift; sourceTree = "<group>"; };
 		0E21E8DDCEDDE85E96113354 /* LibraryPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPaths.swift; sourceTree = "<group>"; };
+		0EC42ECA995F8801D5EAA865 /* MCPSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPSettingsView.swift; sourceTree = "<group>"; };
 		156F8690A2A9237C751834C2 /* MCPTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTransport.swift; sourceTree = "<group>"; };
 		1B9BF838A6333459B5534672 /* ReaderSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSidebar.swift; sourceTree = "<group>"; };
 		1E978ABCE2BE0665D1B64477 /* SectionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionEditor.swift; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 			children = (
 				CD9919C7666E55C93E4A97AC /* Library */,
 				0B73E42F3D84480FAE41449C /* Reader */,
+				972DB58BC758B3CA2628F87E /* Settings */,
 				39C16FA2B4E854480DDF74A9 /* Shared */,
 			);
 			path = Views;
@@ -261,6 +264,14 @@
 				30A4A45E8947E33FDD55F39A /* Views */,
 			);
 			path = Shelf;
+			sourceTree = "<group>";
+		};
+		972DB58BC758B3CA2628F87E /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				0EC42ECA995F8801D5EAA865 /* MCPSettingsView.swift */,
+			);
+			path = Settings;
 			sourceTree = "<group>";
 		};
 		CD9919C7666E55C93E4A97AC /* Library */ = {
@@ -435,6 +446,7 @@
 				6E979EFCB72DECA112CA104B /* MCPClient.swift in Sources */,
 				4936BAD9A615A4E92E380B74 /* MCPServerConfig.swift in Sources */,
 				55D2FAD4C953E373F553D77F /* MCPServerManager.swift in Sources */,
+				8C369DFB1EE42AC468CFC30A /* MCPSettingsView.swift in Sources */,
 				3536FFE6D6C555262A219668 /* MCPTransport.swift in Sources */,
 				91FA501707CE1E1605BCDCA8 /* PDFKitViews.swift in Sources */,
 				5F3CFE19AC5C6E0AFACB7651 /* PageCurl.swift in Sources */,
