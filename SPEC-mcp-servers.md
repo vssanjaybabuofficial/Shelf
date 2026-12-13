@@ -1,6 +1,6 @@
 # Spec Delta: MCP Servers and Voice through MCP
 
-Status: proposed
+Status: implemented
 
 ## Objective
 Let readers plug **MCP servers** into Shelf, so the Reading Companion can use external tools and voice can come from any server the user prefers. Examples of voice servers are ElevenLabs text-to-speech and a local Whisper transcription server. The user decided:
