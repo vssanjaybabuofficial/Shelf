@@ -1,6 +1,6 @@
 # Spec: Shelf — macOS PDF Book Reader — V1.1
 
-Status: implemented (V1.1): 54 unit tests green, zero warnings. V1.1 added the on-device Reading Companion; see [SPEC-ai-companion.md](SPEC-ai-companion.md).
+Status: implemented (V1.1): 54 unit tests green, zero warnings. V1.1 added the on-device Reading Companion; see [SPEC-ai-companion.md](SPEC-ai-companion.md). V1.2 in progress: MCP servers and voice through MCP; see [SPEC-mcp-servers.md](SPEC-mcp-servers.md).
 
 ## Context
 `/Users/sanjaybabu/Documents/Shelf` is empty. The user wants a native macOS app to build a personal PDF library: import PDFs, show the first page as the cover automatically (or let the user upload a custom cover), group books into user-defined sections, and read them with full highlighting and annotation. The toolchain is Xcode 27.2, Swift 6.4, and xcodegen (installed).
