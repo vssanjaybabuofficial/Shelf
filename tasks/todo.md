@@ -16,3 +16,16 @@
   - Verify: HighlightExporterTests; open exported .md
 - [x] 8. Polish — search/sort, list view, delete book, empty states, shortcuts, app icon
   - Verify: full Success Criteria walkthrough in SPEC.md
+
+# V1.1 — Reading Companion (SPEC-ai-companion.md, branch feat/ai-reading-companion)
+
+- [x] 1. Delta spec, SPEC.md backlog, task list
+- [ ] 2. CompanionContext + CompanionAvailability (pure logic) with tests
+  - Verify: CompanionContextTests green
+- [ ] 3. CompanionEngine: on-device LanguageModelSession, streaming, chunked summaries, cancellation
+  - Verify: build passes with zero warnings
+- [ ] 4. CompanionModel + CompanionPanel, inspector mode switch, toolbar ✨ and Companion menu
+  - Verify: manual — panel opens with ⇧⌘A, actions stream
+- [ ] 5. Explain/Define in context menu, Save as Note, Copy
+  - Verify: manual — saved note persists across relaunch and appears in export
+- [ ] 6. Fold delta into SPEC.md (V1.1), final build + tests, push branch
