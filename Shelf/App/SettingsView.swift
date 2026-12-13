@@ -7,6 +7,8 @@ struct SettingsView: View {
                 .tabItem { Label("Reading", systemImage: "book") }
             MCPSettingsView()
                 .tabItem { Label("MCP Servers", systemImage: "server.rack") }
+            VoiceSettingsView()
+                .tabItem { Label("Voice", systemImage: "waveform") }
         }
     }
 }

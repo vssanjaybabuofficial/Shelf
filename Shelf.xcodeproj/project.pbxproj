@@ -30,6 +30,7 @@
 		5103276A513E5927AB6FED9F /* ReaderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 958CB9C5FEBB4A7CEDBA56E4 /* ReaderModel.swift */; };
 		54B4526A169065E47A22F2D3 /* LibraryGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9F50DBF4263153D011B29E /* LibraryGrid.swift */; };
 		55D2FAD4C953E373F553D77F /* MCPServerManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE61207A7AE4845B643E649 /* MCPServerManager.swift */; };
+		57C40AA2A426A676DAE9C346 /* VoiceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B9176B9D1F0EE9252FA837D /* VoiceSettingsView.swift */; };
 		5F3CFE19AC5C6E0AFACB7651 /* PageCurl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 255A767FAD50A8AACFACF3C8 /* PageCurl.swift */; };
 		68C765DBF766686E5ABCA11F /* ShelfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0F3EF4AA520208118B4CBB /* ShelfApp.swift */; };
 		6E979EFCB72DECA112CA104B /* MCPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7923F46B7EE75A9D604BE839 /* MCPClient.swift */; };
@@ -43,6 +44,7 @@
 		8C369DFB1EE42AC468CFC30A /* MCPSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EC42ECA995F8801D5EAA865 /* MCPSettingsView.swift */; };
 		8F77C0CBBC3E5A3FA89E51F4 /* CompanionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CA7601FA8BF792CE3C979C /* CompanionPanel.swift */; };
 		91FA501707CE1E1605BCDCA8 /* PDFKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D55DFE6FC3E46750AC903E /* PDFKitViews.swift */; };
+		972431E23BBC814EF30D4BFD /* VoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BB8679C313406B996BF83E /* VoiceTests.swift */; };
 		991B9D09D34BBFC8621E4661 /* ReaderPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36BD01EDAF4816CF75F8412C /* ReaderPreferences.swift */; };
 		9C3D7FC8CA9243D954DF649D /* LibraryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F6A53A6E5F4E89B343EBE4 /* LibraryStoreTests.swift */; };
 		9DC7A208818CAA23744BCB3C /* LibraryTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = D042E2918419AB98C4764FC4 /* LibraryTable.swift */; };
@@ -89,6 +91,7 @@
 		0E21E8DDCEDDE85E96113354 /* LibraryPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPaths.swift; sourceTree = "<group>"; };
 		0EC42ECA995F8801D5EAA865 /* MCPSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPSettingsView.swift; sourceTree = "<group>"; };
 		156F8690A2A9237C751834C2 /* MCPTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTransport.swift; sourceTree = "<group>"; };
+		1B9176B9D1F0EE9252FA837D /* VoiceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSettingsView.swift; sourceTree = "<group>"; };
 		1B9BF838A6333459B5534672 /* ReaderSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSidebar.swift; sourceTree = "<group>"; };
 		1E978ABCE2BE0665D1B64477 /* SectionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionEditor.swift; sourceTree = "<group>"; };
 		1FEC8A63D250FABDADFEA750 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
@@ -133,6 +136,7 @@
 		D2D55DFE6FC3E46750AC903E /* PDFKitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFKitViews.swift; sourceTree = "<group>"; };
 		DDB1E121CF2D30DDC80EA14D /* ShelfError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfError.swift; sourceTree = "<group>"; };
 		E3AC0D9EBA520DCA035157FC /* LibraryImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryImporter.swift; sourceTree = "<group>"; };
+		E5BB8679C313406B996BF83E /* VoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTests.swift; sourceTree = "<group>"; };
 		E69237B25A2A30F8122EC108 /* StdioTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StdioTransport.swift; sourceTree = "<group>"; };
 		E7439BBC53E741F983842446 /* AnnotationInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationInspector.swift; sourceTree = "<group>"; };
 		F46A1B66FB385680E16B0771 /* ShelfSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSection.swift; sourceTree = "<group>"; };
@@ -219,6 +223,7 @@
 				7435F689F5ACA23CE5562A3D /* MCPTransportTests.swift */,
 				6FC3C0205B90AD04F203127E /* PageGestureTests.swift */,
 				72EBA6E28A213227CF6CE1C4 /* PageTurnTests.swift */,
+				E5BB8679C313406B996BF83E /* VoiceTests.swift */,
 			);
 			path = ShelfTests;
 			sourceTree = "<group>";
@@ -277,6 +282,7 @@
 			isa = PBXGroup;
 			children = (
 				0EC42ECA995F8801D5EAA865 /* MCPSettingsView.swift */,
+				1B9176B9D1F0EE9252FA837D /* VoiceSettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -422,6 +428,7 @@
 				AF32B22492018A015B852875 /* MCPTransportTests.swift in Sources */,
 				28B0FF73A8326339BF5A6E74 /* PageGestureTests.swift in Sources */,
 				E198CBF56982D65D62BF4979 /* PageTurnTests.swift in Sources */,
+				972431E23BBC814EF30D4BFD /* VoiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -475,6 +482,7 @@
 				3EF9A2438958BFB0C17DAA25 /* ShelfPDFView.swift in Sources */,
 				0C26F92950D39A18F807E555 /* ShelfSection.swift in Sources */,
 				F7BABE2AC7D4063A206DFD04 /* StdioTransport.swift in Sources */,
+				57C40AA2A426A676DAE9C346 /* VoiceSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -647,6 +655,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Shelf;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Shelf records your voice only while you dictate, and sends the recording to the dictation tool you chose in Settings.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -684,6 +693,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Shelf;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Shelf records your voice only while you dictate, and sends the recording to the dictation tool you chose in Settings.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

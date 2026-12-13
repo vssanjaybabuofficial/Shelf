@@ -174,6 +174,7 @@ private struct MessageView: View {
                 if !message.isStreaming && !message.isError && !message.text.isEmpty {
                     HStack(spacing: 12) {
                         Button("Copy", systemImage: "doc.on.doc") { model.copy(message) }
+                        ReadAloudButton(message: message)
                         if message.canSaveAsNote {
                             Button("Save as Note", systemImage: "note.text.badge.plus") { model.saveAsNote(message) }
                                 .help("Highlight the selection and keep this answer as its note")
@@ -200,9 +201,29 @@ private struct MessageView: View {
 
 private struct QuestionField: View {
     @Bindable var model: CompanionModel
+    @State private var voice = VoiceController.shared
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let notice = voice.notice {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(notice).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Dismiss", systemImage: "xmark") { voice.notice = nil }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                }
+                .font(.caption)
+            }
+            field
+        }
+    }
+
+    private var field: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if voice.canDictate {
+                DictationButton(model: model, voice: voice)
+            }
             TextField("Ask about this book…", text: $model.question, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
@@ -265,5 +286,62 @@ private struct ToolApprovalCard: View {
         .padding(10)
         .background(.background, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.tint.opacity(0.5)))
+    }
+}
+
+/// Reads an answer aloud with the MCP tool chosen in Settings → Voice.
+private struct ReadAloudButton: View {
+    let message: CompanionMessage
+    @State private var voice = VoiceController.shared
+
+    var body: some View {
+        if voice.canReadAloud {
+            if voice.isSpeaking(message.id) {
+                Button("Stop", systemImage: "stop.fill") { voice.stopSpeaking() }
+                    .help("Stop reading aloud")
+            } else {
+                Button("Read Aloud", systemImage: "speaker.wave.2") {
+                    Task { await voice.readAloud(message.text, id: message.id) }
+                }
+                .help("Read this answer aloud with your voice tool")
+            }
+        }
+    }
+}
+
+/// Records a question and turns it into text with the MCP tool chosen in Settings → Voice.
+private struct DictationButton: View {
+    let model: CompanionModel
+    let voice: VoiceController
+
+    var body: some View {
+        Group {
+            if voice.isTranscribing {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 22, height: 22)
+                    .help("Transcribing…")
+            } else {
+                Button {
+                    if voice.isRecording {
+                        Task {
+                            if let text = await voice.finishDictation() {
+                                model.question = model.question.isEmpty ? text : model.question + " " + text
+                            }
+                        }
+                    } else {
+                        Task { await voice.startDictation() }
+                    }
+                } label: {
+                    Image(systemName: voice.isRecording ? "mic.circle.fill" : "mic.circle")
+                        .font(.title2)
+                        .foregroundStyle(voice.isRecording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                        .symbolEffect(.pulse, isActive: voice.isRecording)
+                }
+                .buttonStyle(.borderless)
+                .help(voice.isRecording ? "Stop and transcribe" : "Dictate a question")
+            }
+        }
+        .disabled(model.isResponding)
     }
 }
