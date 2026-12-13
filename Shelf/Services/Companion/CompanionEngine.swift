@@ -39,6 +39,9 @@ enum CompanionError: LocalizedError, Equatable {
                 return error.localizedDescription
             }
         }
+        if #available(macOS 26, *), let error = error as? LanguageModelSession.ToolCallError {
+            return "A tool failed: \(error.underlyingError.localizedDescription)"
+        }
         #endif
         return error.localizedDescription
     }
@@ -84,8 +87,16 @@ final class CompanionEngine {
     }
 
     /// Multi-turn question answering grounded in `context`. The conversation continues while
-    /// the context (identified by `contextKey`) stays the same, and restarts when it changes.
-    func ask(_ question: String, context: String, contextKey: String, onPartial: @escaping (String) -> Void) async throws -> String {
+    /// the context (identified by `contextKey`) and the available tools stay the same, and restarts when either changes.
+    func ask(
+        _ question: String,
+        context: String,
+        contextKey: String,
+        tools bindings: [CompanionToolBinding] = [],
+        onPartial: @escaping (String) -> Void
+    ) async throws -> String {
+        let tools: [any Tool] = bindings.compactMap { try? MCPModelTool($0) }
+        let contextKey = ([contextKey] + tools.map(\.name)).joined(separator: "|")
         if let chat, chatContextKey == contextKey {
             do {
                 return try await stream(chat, prompt: question, onPartial: onPartial)
@@ -93,7 +104,7 @@ final class CompanionEngine {
                 // The conversation outgrew the window: start over with just the book text.
             }
         }
-        let session = newSession()
+        let session = newSession(tools: tools)
         chat = session
         chatContextKey = contextKey
         return try await stream(session, prompt: CompanionPrompt.ask(question: question, context: context), onPartial: onPartial)
@@ -104,8 +115,11 @@ final class CompanionEngine {
         chatContextKey = nil
     }
 
-    private func newSession() -> LanguageModelSession {
-        LanguageModelSession(model: model, instructions: CompanionPrompt.instructions)
+    private func newSession(tools: [any Tool] = []) -> LanguageModelSession {
+        let instructions = tools.isEmpty
+            ? CompanionPrompt.instructions
+            : CompanionPrompt.instructions + "\n\n" + CompanionPrompt.toolGuidance
+        return LanguageModelSession(model: model, tools: tools, instructions: instructions)
     }
 
     private func stream(_ session: LanguageModelSession, prompt: String, onPartial: @escaping (String) -> Void) async throws -> String {

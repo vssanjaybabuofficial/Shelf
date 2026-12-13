@@ -122,6 +122,14 @@ enum CompanionPrompt {
         and concise. Use plain prose or short bullet points. Do not repeat the question.
         """
 
+    /// Added to the instructions when the reader has MCP tools enabled for the companion.
+    static let toolGuidance = """
+        You also have tools from services the reader connected. Use a tool only when the reader \
+        asks for something the book text cannot provide or asks you to do something, such as \
+        reading text aloud or looking something up. Answer questions about the book from the book \
+        text, without tools. After using a tool, tell the reader briefly what it did.
+        """
+
     static func explain(selection: String, context: String) -> String {
         """
         Explain this passage from the book in simple terms, in 2 to 4 sentences:

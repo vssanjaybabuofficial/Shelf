@@ -30,6 +30,11 @@ struct CompanionPanel: View {
                 .padding(10)
             Divider()
             MessageList(model: model)
+            if let request = model.approval.pending {
+                Divider()
+                ToolApprovalCard(request: request, approval: model.approval)
+                    .padding(10)
+            }
             Divider()
             QuestionField(model: model)
                 .padding(10)
@@ -160,6 +165,12 @@ private struct MessageView: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if !message.toolsUsed.isEmpty {
+                    Label(message.toolsUsed.joined(separator: ", "), systemImage: "wrench.and.screwdriver")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .help("Tools the companion used for this answer")
+                }
                 if !message.isStreaming && !message.isError && !message.text.isEmpty {
                     HStack(spacing: 12) {
                         Button("Copy", systemImage: "doc.on.doc") { model.copy(message) }
@@ -212,5 +223,47 @@ private struct QuestionField: View {
                 .help("Ask")
             }
         }
+    }
+}
+
+/// Asks the reader whether the companion may call an MCP tool.
+private struct ToolApprovalCard: View {
+    let request: ToolApprovalRequest
+    let approval: ToolApproval
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text("Use **\(request.toolName)** from \(request.serverName)?")
+            } icon: {
+                Image(systemName: "wrench.and.screwdriver.fill").foregroundStyle(.tint)
+            }
+            .font(.callout)
+            Text(request.argumentsPreview)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(6)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            if request.isRemote {
+                Label("This is sent to a remote server.", systemImage: "globe")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            HStack {
+                Button("Deny", role: .cancel) { approval.resolve(request, .deny) }
+                Spacer()
+                Button("Always Allow") { approval.resolve(request, .alwaysAllow) }
+                    .help("Allow \(request.serverName) without asking until Shelf quits")
+                Button("Allow Once") { approval.resolve(request, .allowOnce) }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.small)
+        }
+        .padding(10)
+        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.tint.opacity(0.5)))
     }
 }
