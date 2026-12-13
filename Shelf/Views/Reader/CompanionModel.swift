@@ -42,6 +42,8 @@ struct CompanionMessage: Identifiable {
     /// The selection an Explain / Define answer is about, so it can become a highlight.
     var anchor: [CapturedMarkup] = []
     var savedAnnotationID: UUID?
+    /// MCP tools the companion used (or the reader declined) while writing this answer.
+    var toolsUsed: [String] = []
 
     var canSaveAsNote: Bool {
         role == .assistant && !anchor.isEmpty && !isStreaming && !isError && !text.isEmpty && savedAnnotationID == nil
@@ -55,6 +57,9 @@ final class CompanionModel {
     @ObservationIgnored weak var reader: ReaderModel?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var engineStorage: AnyObject?
+    @ObservationIgnored private var currentReplyID: UUID?
+    /// Pending “may the companion use this tool?” questions.
+    @ObservationIgnored let approval = ToolApproval()
 
     private(set) var messages: [CompanionMessage] = []
     private(set) var isResponding = false
@@ -138,13 +143,15 @@ final class CompanionModel {
         let context = pageText(range)
         guard !context.isEmpty else { return fail(.ask, .noText, request: question) }
         let key = "\(range.lowerBound)-\(range.upperBound)"
-        start(.ask, request: question) { engine, _, partial in
-            try await engine.ask(question, context: context, contextKey: key, onPartial: partial)
+        start(.ask, request: question) { [weak self] engine, status, partial in
+            let tools = await self?.companionToolBindings(status: status) ?? []
+            return try await engine.ask(question, context: context, contextKey: key, tools: tools, onPartial: partial)
         }
     }
 
     func cancel() {
         task?.cancel()
+        approval.denyAll()
     }
 
     func clear() {
@@ -191,6 +198,7 @@ final class CompanionModel {
         let id = reply.id
         messages.append(reply)
         isResponding = true
+        currentReplyID = id
 
         task = Task { [weak self] in
             do {
@@ -207,6 +215,7 @@ final class CompanionModel {
             }
             self?.update(id) { $0.isStreaming = false; $0.status = nil }
             self?.isResponding = false
+            self?.currentReplyID = nil
             self?.task = nil
         }
         #endif
@@ -220,6 +229,55 @@ final class CompanionModel {
     private func fail(_ action: CompanionAction, _ error: CompanionError, request: String? = nil) {
         messages.append(CompanionMessage(role: .user, action: action, text: request ?? action.title))
         messages.append(CompanionMessage(role: .assistant, action: action, text: error.errorDescription ?? "", isError: true))
+    }
+
+    // MARK: MCP tools
+
+    /// Tools from MCP servers enabled for the companion, ready to hand to the model.
+    private func companionToolBindings(status: (String) -> Void) async -> [CompanionToolBinding] {
+        let manager = MCPServerManager.shared
+        guard manager.servers.contains(where: { $0.isEnabled && $0.useWithCompanion }) else { return [] }
+        status("Connecting to MCP servers…")
+        var taken = Set<String>()
+        return await manager.companionTools().map { server, tool in
+            let name = MCPToolNaming.modelName(server: server.name, tool: tool.name, taken: taken)
+            taken.insert(name)
+            let reference = MCPToolReference(serverID: server.id, toolName: tool.name)
+            let label = "\(server.name) › \(tool.displayName)"
+            return CompanionToolBinding(modelName: name, description: tool.description, inputSchema: tool.inputSchema) { [weak self] arguments in
+                guard let self else { throw CancellationError() }
+                return await self.performToolCall(reference, server: server, label: label, arguments: arguments)
+            }
+        }
+    }
+
+    private func performToolCall(_ reference: MCPToolReference, server: MCPServerConfig, label: String, arguments: JSONValue) async -> String {
+        let replyID = currentReplyID
+        guard await approval.authorize(server: server, toolName: reference.toolName, arguments: arguments) else {
+            if let replyID { update(replyID) { $0.toolsUsed.append("Declined \(label)") } }
+            return "The reader declined this tool call, so nothing was sent. Answer without it."
+        }
+        if let replyID {
+            update(replyID) {
+                $0.toolsUsed.append(label)
+                $0.status = "Using \(label)…"
+            }
+        }
+        do {
+            let result = try await MCPServerManager.shared.call(reference, arguments: arguments)
+            var text = result.text
+            if let audio = result.audio {
+                MCPAudioPlayer.shared.play(audio)
+                if text.isEmpty { text = "The tool returned audio, which is now playing for the reader." }
+            } else if let file = MCPAudioPlayer.audioFile(in: result) {
+                MCPAudioPlayer.shared.play(file: file)
+            }
+            if text.isEmpty { text = "The tool finished and returned no text." }
+            text = CompanionContext.clip(text, budget: 2_000)
+            return result.isError ? "The tool reported an error: \(text)" : text
+        } catch {
+            return "The tool couldn't be reached: \(error.localizedDescription)"
+        }
     }
 
     // MARK: Book text
@@ -273,10 +331,16 @@ struct CompanionEngineProxy {
         throw CompanionError.message(CompanionAvailability.unsupportedOS.message)
     }
 
-    func ask(_ question: String, context: String, contextKey: String, onPartial: @escaping (String) -> Void) async throws -> String {
+    func ask(
+        _ question: String,
+        context: String,
+        contextKey: String,
+        tools: [CompanionToolBinding] = [],
+        onPartial: @escaping (String) -> Void
+    ) async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 26, *), let engine = base as? CompanionEngine {
-            return try await engine.ask(question, context: context, contextKey: contextKey, onPartial: onPartial)
+            return try await engine.ask(question, context: context, contextKey: contextKey, tools: tools, onPartial: onPartial)
         }
         #endif
         throw CompanionError.message(CompanionAvailability.unsupportedOS.message)

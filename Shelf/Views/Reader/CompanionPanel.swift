@@ -30,6 +30,11 @@ struct CompanionPanel: View {
                 .padding(10)
             Divider()
             MessageList(model: model)
+            if let request = model.approval.pending {
+                Divider()
+                ToolApprovalCard(request: request, approval: model.approval)
+                    .padding(10)
+            }
             Divider()
             QuestionField(model: model)
                 .padding(10)
@@ -160,9 +165,16 @@ private struct MessageView: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if !message.toolsUsed.isEmpty {
+                    Label(message.toolsUsed.joined(separator: ", "), systemImage: "wrench.and.screwdriver")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .help("Tools the companion used for this answer")
+                }
                 if !message.isStreaming && !message.isError && !message.text.isEmpty {
                     HStack(spacing: 12) {
                         Button("Copy", systemImage: "doc.on.doc") { model.copy(message) }
+                        ReadAloudButton(message: message)
                         if message.canSaveAsNote {
                             Button("Save as Note", systemImage: "note.text.badge.plus") { model.saveAsNote(message) }
                                 .help("Highlight the selection and keep this answer as its note")
@@ -189,9 +201,29 @@ private struct MessageView: View {
 
 private struct QuestionField: View {
     @Bindable var model: CompanionModel
+    @State private var voice = VoiceController.shared
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let notice = voice.notice {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(notice).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Dismiss", systemImage: "xmark") { voice.notice = nil }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                }
+                .font(.caption)
+            }
+            field
+        }
+    }
+
+    private var field: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if voice.canDictate {
+                DictationButton(model: model, voice: voice)
+            }
             TextField("Ask about this book…", text: $model.question, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
@@ -212,5 +244,104 @@ private struct QuestionField: View {
                 .help("Ask")
             }
         }
+    }
+}
+
+/// Asks the reader whether the companion may call an MCP tool.
+private struct ToolApprovalCard: View {
+    let request: ToolApprovalRequest
+    let approval: ToolApproval
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text("Use **\(request.toolName)** from \(request.serverName)?")
+            } icon: {
+                Image(systemName: "wrench.and.screwdriver.fill").foregroundStyle(.tint)
+            }
+            .font(.callout)
+            Text(request.argumentsPreview)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(6)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            if request.isRemote {
+                Label("This is sent to a remote server.", systemImage: "globe")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            HStack {
+                Button("Deny", role: .cancel) { approval.resolve(request, .deny) }
+                Spacer()
+                Button("Always Allow") { approval.resolve(request, .alwaysAllow) }
+                    .help("Allow \(request.serverName) without asking until Shelf quits")
+                Button("Allow Once") { approval.resolve(request, .allowOnce) }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.small)
+        }
+        .padding(10)
+        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.tint.opacity(0.5)))
+    }
+}
+
+/// Reads an answer aloud with the MCP tool chosen in Settings → Voice.
+private struct ReadAloudButton: View {
+    let message: CompanionMessage
+    @State private var voice = VoiceController.shared
+
+    var body: some View {
+        if voice.canReadAloud {
+            if voice.isSpeaking(message.id) {
+                Button("Stop", systemImage: "stop.fill") { voice.stopSpeaking() }
+                    .help("Stop reading aloud")
+            } else {
+                Button("Read Aloud", systemImage: "speaker.wave.2") {
+                    Task { await voice.readAloud(message.text, id: message.id) }
+                }
+                .help("Read this answer aloud with your voice tool")
+            }
+        }
+    }
+}
+
+/// Records a question and turns it into text with the MCP tool chosen in Settings → Voice.
+private struct DictationButton: View {
+    let model: CompanionModel
+    let voice: VoiceController
+
+    var body: some View {
+        Group {
+            if voice.isTranscribing {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 22, height: 22)
+                    .help("Transcribing…")
+            } else {
+                Button {
+                    if voice.isRecording {
+                        Task {
+                            if let text = await voice.finishDictation() {
+                                model.question = model.question.isEmpty ? text : model.question + " " + text
+                            }
+                        }
+                    } else {
+                        Task { await voice.startDictation() }
+                    }
+                } label: {
+                    Image(systemName: voice.isRecording ? "mic.circle.fill" : "mic.circle")
+                        .font(.title2)
+                        .foregroundStyle(voice.isRecording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                        .symbolEffect(.pulse, isActive: voice.isRecording)
+                }
+                .buttonStyle(.borderless)
+                .help(voice.isRecording ? "Stop and transcribe" : "Dictate a question")
+            }
+        }
+        .disabled(model.isResponding)
     }
 }

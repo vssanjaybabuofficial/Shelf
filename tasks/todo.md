@@ -29,3 +29,14 @@
 - [x] 5. Explain/Define in context menu, Save as Note, Copy
   - Verify: manual — saved note persists across relaunch and appears in export
 - [x] 6. Fold delta into SPEC.md (V1.1), final build + tests, push branch
+
+# V1.2 — MCP Servers + voice via MCP (SPEC-mcp-servers.md, branch feat/mcp-servers)
+
+- [x] 1. Delta spec, SPEC.md pointer, task list
+- [x] 2. JSONValue, MCPClient (JSON-RPC), MCPTransport, SSEParser with mock-transport tests
+- [x] 3. StdioTransport + HTTPTransport with tests
+- [x] 4. MCPServerConfig, MCPConfigStore (Keychain secrets), JSON importer, MCPServerManager
+- [x] 5. Settings TabView: MCP Servers tab (list, editor, paste JSON, test connection)
+- [x] 6. JSONSchemaConverter, MCPModelTool, ToolApproval, companion Ask with tools
+- [x] 7. Voice: VoiceArgumentResolver, Voice settings, read aloud + dictate buttons, mic usage string
+- [x] 8. Fold delta into SPEC.md (V1.2), final build + tests
