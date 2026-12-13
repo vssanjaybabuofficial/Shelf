@@ -440,6 +440,15 @@ final class ReaderModel {
             items.append(ClosureMenuItem("Highlight and Add Note", image: NSImage(systemSymbolName: "note.text.badge.plus", accessibilityDescription: nil)) { [weak self] in
                 self?.addMarkup(.highlight, openNote: true)
             })
+            if CompanionAvailability.isSupportedOS {
+                items.append(.separator())
+                items.append(ClosureMenuItem("Explain with Companion", image: NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)) { [weak self] in
+                    self?.askCompanion(.explain)
+                })
+                items.append(ClosureMenuItem("Define with Companion", image: NSImage(systemSymbolName: "character.book.closed", accessibilityDescription: nil)) { [weak self] in
+                    self?.askCompanion(.define)
+                })
+            }
         }
         if let hit, let id = AnnotationMapper.shelfID(of: hit),
            let annotation = book.annotations.first(where: { $0.id == id }) {

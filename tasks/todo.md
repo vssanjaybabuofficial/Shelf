@@ -26,6 +26,6 @@
   - Verify: build passes with zero warnings
 - [x] 4. CompanionModel + CompanionPanel, inspector mode switch, toolbar ✨ and Companion menu
   - Verify: manual — panel opens with ⇧⌘A, actions stream
-- [ ] 5. Explain/Define in context menu, Save as Note, Copy
+- [x] 5. Explain/Define in context menu, Save as Note, Copy
   - Verify: manual — saved note persists across relaunch and appears in export
 - [ ] 6. Fold delta into SPEC.md (V1.1), final build + tests, push branch
