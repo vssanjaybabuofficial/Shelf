@@ -33,7 +33,7 @@
 # V1.2 — MCP Servers + voice via MCP (SPEC-mcp-servers.md, branch feat/mcp-servers)
 
 - [x] 1. Delta spec, SPEC.md pointer, task list
-- [ ] 2. JSONValue, MCPClient (JSON-RPC), MCPTransport, SSEParser with mock-transport tests
+- [x] 2. JSONValue, MCPClient (JSON-RPC), MCPTransport, SSEParser with mock-transport tests
 - [ ] 3. StdioTransport + HTTPTransport with tests
 - [ ] 4. MCPServerConfig, MCPConfigStore (Keychain secrets), JSON importer, MCPServerManager
 - [ ] 5. Settings TabView: MCP Servers tab (list, editor, paste JSON, test connection)
