@@ -48,6 +48,10 @@ struct PageCurlTests {
         pdfView.backgroundColor = .black
         pdfView.document = PDFDocument(url: url)
         pdfView.layoutDocumentView()
+        // Settle the fitted scale now, as ReaderModel.restorePosition does, instead of
+        // leaving it to whenever the next layout pass happens to run.
+        pdfView.applyFit()
+        pdfView.layoutDocumentView()
     }
 
     private var pageIndex: Int { pdfView.document!.index(for: pdfView.currentPage!) }
@@ -103,6 +107,35 @@ struct PageCurlTests {
         pdfView.finishTurn()
         #expect(!pdfView.isTurning)
         #expect(!pdfView.subviews.contains { $0 is PageCurlOverlayView })
+    }
+
+    @Test func overlayCoversBothPagesWhenTheScaleChangesDuringATurn() throws {
+        let defaults = UserDefaults.standard
+        let saved = (defaults.object(forKey: ReaderPreferences.animationKey), defaults.object(forKey: ReaderPreferences.soundKey))
+        defaults.set(true, forKey: ReaderPreferences.animationKey)
+        defaults.set(false, forKey: ReaderPreferences.soundKey)
+        defer {
+            defaults.set(saved.0, forKey: ReaderPreferences.animationKey)
+            defaults.set(saved.1, forKey: ReaderPreferences.soundKey)
+            pdfView.finishTurn()
+        }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+
+        // A stale, larger scale (e.g. before a refit has run): the turn refits the new page.
+        let fitted = pdfView.scaleFactor
+        pdfView.scaleFactor = fitted * 1.02
+        pdfView.layoutDocumentView()
+        let oldPage = pdfView.currentPage!
+        let oldRect = pdfView.convert(oldPage.bounds(for: pdfView.displayBox), from: oldPage)
+
+        pdfView.turnForward()
+        #expect(pageIndex == 1)
+        let overlay = try #require(pdfView.subviews.first { $0 is PageCurlOverlayView })
+        let newPage = pdfView.currentPage!
+        let newRect = pdfView.convert(newPage.bounds(for: pdfView.displayBox), from: newPage)
+        // The curl must cover the old page as it lifts away and the new page underneath.
+        #expect(overlay.frame.insetBy(dx: -1, dy: -1).contains(oldRect))
+        #expect(overlay.frame.insetBy(dx: -1, dy: -1).contains(newRect))
     }
 
     @Test func noTurnAtTheFirstPageOrInScrollLayouts() {
