@@ -14,11 +14,11 @@ Source specs: SPEC-library-search.md, SPEC-library-safety.md, SPEC-reading-theme
 - [ ] **Checkpoint A:** all tests pass, zero warnings, you try it.
 
 ## B. Library safety
-- [ ] **6. Versioned schema.** Today's models become schema V1 with a migration plan. Verify: a store made by the current build opens with everything intact. Tested on copies, never your real library.
-- [ ] **7. Recovery screen.** If the database won't open, show Restore, Show in Finder and Quit instead of crashing. Verify: corrupt-store test.
-- [ ] **8. Back up.** File > Back Up Library saves PDFs, covers and a consistent database copy. MCP settings and the search index are left out. Verify: backup opens and counts match.
-- [ ] **9. Restore.** Check the backup, then swap it in at next launch; the old library is kept aside, not deleted. Verify: round-trip and damaged-backup tests.
-- [ ] **10. Duplicate warning.** Importing an identical PDF offers Skip or Import Anyway, comparing size then SHA-256, so no new field. Verify: import tests.
+- [x] **6. Versioned schema.** Today's models become schema V1 with a migration plan. Verify: a store made by the current build opens with everything intact. Tested on copies, never your real library.
+- [x] **7. Recovery screen.** If the database won't open, show Restore, Show in Finder and Quit instead of crashing. Verify: corrupt-store test.
+- [x] **8. Back up.** File > Back Up Library saves PDFs, covers and a consistent database copy. MCP settings and the search index are left out. Verify: backup opens and counts match.
+- [x] **9. Restore.** Check the backup, then swap it in at next launch; the old library is kept aside, not deleted. Verify: round-trip and damaged-backup tests.
+- [x] **10. Duplicate warning.** Importing an identical PDF offers Skip or Import Anyway, comparing size then SHA-256, so no new field. Verify: import tests.
 - [ ] **Checkpoint B:** all tests pass, you do one backup and restore.
 
 ## C. Reading themes

@@ -6,6 +6,8 @@ extension FocusedValues {
 }
 
 struct ShelfCommands: Commands {
+    let launcher: LibraryLauncher
+
     @FocusedValue(\.readerModel) private var reader
     @FocusedValue(\.showImporter) private var showImporter
     @Environment(\.openWindow) private var openWindow
@@ -27,6 +29,13 @@ struct ShelfCommands: Commands {
                 }
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
+        }
+
+        CommandGroup(replacing: .importExport) {
+            Button("Back Up Library…") { launcher.presentBackUp() }
+                .disabled(launcher.container == nil || launcher.activity != nil)
+            Button("Restore Library…") { launcher.presentRestore() }
+                .disabled(launcher.activity != nil)
         }
 
         CommandGroup(replacing: .textEditing) {

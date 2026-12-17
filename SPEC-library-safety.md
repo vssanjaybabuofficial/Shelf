@@ -1,6 +1,6 @@
 # Spec Delta: Library Safety
 
-Status: proposed
+Status: built, awaiting review (Checkpoint B)
 
 ## Objective
 Highlights and notes exist only in Shelf's database. Protect them with backup and restore, safe upgrades and a recovery path, and stop accidental duplicate imports.

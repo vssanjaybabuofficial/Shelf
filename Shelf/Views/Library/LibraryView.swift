@@ -44,6 +44,7 @@ struct LibraryView: View {
     @Environment(\.libraryPaths) private var paths
     @Environment(\.openWindow) private var openWindow
     @Environment(LibraryIndexer.self) private var indexer
+    @Environment(LibraryLauncher.self) private var launcher
     @Environment(ReaderNavigator.self) private var navigator
 
     @Query(sort: \ShelfSection.sortOrder) private var sections: [ShelfSection]
@@ -61,6 +62,9 @@ struct LibraryView: View {
     @State private var infoBook: Book?
     @State private var bookToDelete: Book?
     @State private var sectionDraft: SectionDraft?
+    @State private var duplicates: [DuplicateImport] = []
+    /// The section that was showing when the duplicates were dropped.
+    @State private var duplicatesSection: ShelfSection?
 
     private var store: LibraryStore { LibraryStore(context: context, paths: paths) }
 
@@ -178,6 +182,23 @@ struct LibraryView: View {
         } message: { _ in
             Text("Shelf's copy of the PDF, its cover, highlights and bookmarks will be deleted. The original file you imported is not affected.")
         }
+        .onAppear(perform: showLaunchNotice)
+        .sheet(isPresented: .constant(launcher.activity != nil)) {
+            ProgressView(launcher.activity ?? "").padding(40).interactiveDismissDisabled()
+        }
+        .alert(
+            duplicates.count == 1 ? "This book is already in your library" : "\(duplicates.count) books are already in your library",
+            isPresented: Binding(get: { !duplicates.isEmpty }, set: { if !$0 { duplicates = [] } }),
+            presenting: duplicates
+        ) { items in
+            Button(items.count == 1 ? "Skip" : "Skip Duplicates", role: .cancel) { duplicates = [] }
+            Button("Import Anyway") {
+                addBooks(items.map(\.url), to: duplicatesSection)
+                duplicates = []
+            }
+        } message: { items in
+            Text(duplicateMessage(items))
+        }
         .alert(
             "Something went wrong",
             isPresented: Binding(get: { !errorMessages.isEmpty }, set: { if !$0 { errorMessages = [] } })
@@ -272,6 +293,31 @@ struct LibraryView: View {
     private func importBooks(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let section = currentSection
+        importCount += 1
+        Task {
+            let check = await store.findDuplicates(in: urls)
+            importCount -= 1
+            addBooks(check.new, to: section)
+            if !check.duplicates.isEmpty {
+                duplicates += check.duplicates
+                duplicatesSection = section
+            }
+        }
+    }
+
+    private func showLaunchNotice() {
+        guard let notice = launcher.notice else { return }
+        launcher.notice = nil
+        errorMessages = [notice]
+    }
+
+    private func duplicateMessage(_ items: [DuplicateImport]) -> String {
+        let lines = items.prefix(5).map { "“\($0.url.lastPathComponent)” is the same file as “\($0.existingTitle)”." }
+        return (lines + (items.count > 5 ? ["And \(items.count - 5) more."] : [])).joined(separator: "\n")
+    }
+
+    private func addBooks(_ urls: [URL], to section: ShelfSection?) {
+        guard !urls.isEmpty else { return }
         importCount += 1
         Task {
             let result = await store.importPDFs(at: urls, into: section)

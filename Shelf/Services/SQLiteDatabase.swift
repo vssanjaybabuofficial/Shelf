@@ -45,6 +45,22 @@ final class SQLiteDatabase {
 
     deinit { sqlite3_close_v2(handle) }
 
+    /// Writes a consistent copy of an open database, including changes still in its write-ahead log.
+    static func copy(_ source: URL, to destination: URL) throws {
+        guard FileManager.default.fileExists(atPath: source.path(percentEncoded: false)) else {
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: source.path(percentEncoded: false)])
+        }
+        try SQLiteDatabase(url: source).run("VACUUM INTO ?", [.text(destination.path(percentEncoded: false))])
+    }
+
+    /// Throws when an existing database file is damaged.
+    static func checkIntegrity(of url: URL) throws {
+        let db = try SQLiteDatabase(url: url)
+        var report = ""
+        try db.query("PRAGMA quick_check(1)") { report = $0.text(0) }
+        guard report == "ok" else { throw SQLiteError(code: SQLITE_CORRUPT, message: report) }
+    }
+
     func run(_ sql: String, _ values: [SQLiteValue] = []) throws {
         try query(sql, values) { _ in }
     }

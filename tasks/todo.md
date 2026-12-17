@@ -49,11 +49,11 @@
 - [x] 4. Results in the library
 - [x] 5. Jump to result
 - [ ] Checkpoint A: tests green, zero warnings, user review
-- [ ] 6. Versioned schema
-- [ ] 7. Recovery screen
-- [ ] 8. Back up
-- [ ] 9. Restore
-- [ ] 10. Duplicate warning
+- [x] 6. Versioned schema
+- [x] 7. Recovery screen
+- [x] 8. Back up
+- [x] 9. Restore
+- [x] 10. Duplicate warning
 - [ ] Checkpoint B: tests green, user does one backup and restore
 - [ ] 11. Theme trial
 - [ ] 12. Themes
