@@ -43,6 +43,8 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.libraryPaths) private var paths
     @Environment(\.openWindow) private var openWindow
+    @Environment(LibraryIndexer.self) private var indexer
+    @Environment(ReaderNavigator.self) private var navigator
 
     @Query(sort: \ShelfSection.sortOrder) private var sections: [ShelfSection]
     @Query private var books: [Book]
@@ -67,16 +69,20 @@ struct LibraryView: View {
         return sections.first { $0.id == id }
     }
 
-    private var visibleBooks: [Book] {
-        var result: [Book]
-        switch selection ?? .all {
-        case .all: result = books
-        case .recent: result = books.filter { $0.lastOpened != nil }
-        case .unsorted: result = books.filter { $0.sections.isEmpty }
-        case .section(let id): result = books.filter { $0.sections.contains { $0.id == id } }
-        }
+    private var query: String { searchText.trimmingCharacters(in: .whitespaces) }
 
-        let query = searchText.trimmingCharacters(in: .whitespaces)
+    /// Every book in the sidebar selection, before searching.
+    private var booksInSelection: [Book] {
+        switch selection ?? .all {
+        case .all: books
+        case .recent: books.filter { $0.lastOpened != nil }
+        case .unsorted: books.filter { $0.sections.isEmpty }
+        case .section(let id): books.filter { $0.sections.contains { $0.id == id } }
+        }
+    }
+
+    private var visibleBooks: [Book] {
+        var result = booksInSelection
         if !query.isEmpty {
             result = result.filter {
                 $0.title.localizedCaseInsensitiveContains(query)
@@ -148,7 +154,10 @@ struct LibraryView: View {
                     }
                 }
         }
-        .searchable(text: $searchText, placement: .toolbar, prompt: "Search titles and authors")
+        .searchable(text: $searchText, placement: .toolbar, prompt: "Search books, text and notes")
+        .onChange(of: Set(books.map(\.id)), initial: true) {
+            indexer.sync(Dictionary(uniqueKeysWithValues: books.map { ($0.id, paths.bookURL(for: $0.fileName)) }))
+        }
         .toolbar { toolbar }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { importBooks(urls) }
@@ -190,15 +199,19 @@ struct LibraryView: View {
                 Button("Import PDFs…") { showImporter = true }
                     .buttonStyle(.borderedProminent)
             }
+        } else if !query.isEmpty {
+            LibrarySearchResults(
+                searchText: query,
+                titleMatches: visibleBooks,
+                scope: booksInSelection,
+                actions: actions,
+                openHit: openHit
+            )
         } else if visibleBooks.isEmpty {
-            if !searchText.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            } else {
-                ContentUnavailableView {
-                    Label("No Books Here", systemImage: "tray")
-                } description: {
-                    Text(emptyDescription)
-                }
+            ContentUnavailableView {
+                Label("No Books Here", systemImage: "tray")
+            } description: {
+                Text(emptyDescription)
             }
         } else if layout == .grid {
             LibraryGrid(books: visibleBooks, actions: actions)
@@ -250,6 +263,11 @@ struct LibraryView: View {
     }
 
     // MARK: Actions
+
+    private func openHit(_ book: Book, _ hit: SearchHit) {
+        navigator.request(ReaderTarget(pageIndex: hit.pageIndex, searchText: query, annotationID: hit.annotationID), in: book.id)
+        openWindow(id: WindowID.reader, value: book.id)
+    }
 
     private func importBooks(_ urls: [URL]) {
         guard !urls.isEmpty else { return }

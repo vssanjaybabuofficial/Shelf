@@ -5,6 +5,8 @@ import SwiftUI
 struct ShelfApp: App {
     private let container: ModelContainer
     private let paths: LibraryPaths
+    @State private var indexer: LibraryIndexer
+    @State private var navigator = ReaderNavigator()
 
     init() {
         let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -13,6 +15,7 @@ struct ShelfApp: App {
             : LibraryPaths.default
         try? paths.ensureDirectories()
         self.paths = paths
+        _indexer = State(initialValue: LibraryIndexer(index: SearchIndex(url: paths.searchIndexURL)))
 
         let configuration = isTesting
             ? ModelConfiguration(isStoredInMemoryOnly: true)
@@ -34,6 +37,8 @@ struct ShelfApp: App {
         .defaultSize(width: 1100, height: 720)
         .modelContainer(container)
         .environment(\.libraryPaths, paths)
+        .environment(indexer)
+        .environment(navigator)
         .commands { ShelfCommands() }
 
         WindowGroup("Reader", id: WindowID.reader, for: UUID.self) { $bookID in
@@ -42,6 +47,7 @@ struct ShelfApp: App {
         .defaultSize(width: 1100, height: 850)
         .modelContainer(container)
         .environment(\.libraryPaths, paths)
+        .environment(navigator)
 
         Settings {
             SettingsView()

@@ -8,6 +8,8 @@ struct LibraryPaths: Sendable, Equatable {
     var booksDirectory: URL { root.appending(path: "Books", directoryHint: .isDirectory) }
     var coversDirectory: URL { root.appending(path: "Covers", directoryHint: .isDirectory) }
     var storeURL: URL { root.appending(path: "Library.store") }
+    /// Full-text search cache. Safe to delete; it is rebuilt from the PDFs.
+    var searchIndexURL: URL { root.appending(path: "SearchIndex.sqlite") }
 
     static let `default`: LibraryPaths = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

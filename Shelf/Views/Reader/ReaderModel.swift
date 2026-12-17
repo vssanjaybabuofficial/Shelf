@@ -105,7 +105,7 @@ final class ReaderModel {
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private var rendered: [UUID: [PDFAnnotation]] = [:]
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var didRestore = false
+    @ObservationIgnored private(set) var didRestore = false
 
     let pageCount: Int
     let outline: [OutlineItem]
@@ -262,12 +262,7 @@ final class ReaderModel {
         guard let document else { return }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { clearSearch(); return }
-        let results = document.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive])
-        for result in results { result.color = NSColor.systemOrange.withAlphaComponent(0.5) }
-        searchResults = results
-        pdfView.highlightedSelections = results
-        searchIndex = 0
-        showSearchResult()
+        showSearchResults(document.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive]))
     }
 
     func clearSearch() {
@@ -285,6 +280,30 @@ final class ReaderModel {
     func previousResult() {
         guard !searchResults.isEmpty else { return }
         searchIndex = (searchIndex - 1 + searchResults.count) % searchResults.count
+        showSearchResult()
+    }
+
+    /// Goes to a library search result. A highlight or note is selected; page text is marked.
+    func show(_ target: ReaderTarget) {
+        guard let page = document?.page(at: target.pageIndex) else { return }
+        pdfView.finishTurn()
+        if let id = target.annotationID, let annotation = book.annotations.first(where: { $0.id == id }) {
+            reveal(annotation)
+            return
+        }
+        let text = page.string ?? ""
+        let matches = SearchQuery(target.searchText).ranges(in: text).compactMap { page.selection(for: NSRange($0, in: text)) }
+        pdfView.go(to: page)
+        guard !matches.isEmpty else { return }
+        searchText = target.searchText
+        showSearchResults(matches)
+    }
+
+    private func showSearchResults(_ results: [PDFSelection]) {
+        for result in results { result.color = NSColor.systemOrange.withAlphaComponent(0.5) }
+        searchResults = results
+        pdfView.highlightedSelections = results
+        searchIndex = 0
         showSearchResult()
     }
 

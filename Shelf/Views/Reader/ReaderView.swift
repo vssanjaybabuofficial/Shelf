@@ -52,6 +52,7 @@ struct ReaderView: View {
     @FocusState private var searchFocused: Bool
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(ReaderNavigator.self) private var navigator
 
     var body: some View {
         NavigationSplitView {
@@ -89,9 +90,17 @@ struct ReaderView: View {
             // Let PDFView lay out before jumping to the saved page.
             try? await Task.sleep(for: .milliseconds(150))
             model.restorePosition()
+            showRequestedTarget()
         }
+        .onChange(of: navigator.targets[model.book.id]) { showRequestedTarget() }
         .onDisappear { model.close() }
         .onChange(of: model.goHomeRequest) { goHome() }
+    }
+
+    /// Follows a library search result. Before the saved position is restored the request waits.
+    private func showRequestedTarget() {
+        guard model.didRestore, let target = navigator.take(for: model.book.id) else { return }
+        model.show(target)
     }
 
     /// Back to the library. The reading position is saved, so reopening resumes here.
