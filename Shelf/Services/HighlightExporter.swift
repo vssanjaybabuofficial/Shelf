@@ -35,7 +35,7 @@ enum HighlightExporter {
                 lines.append("")
             }
             let quote = entry.text.isEmpty ? "(no text)" : entry.text
-            for quoteLine in quote.split(separator: "\n", omittingEmptySubsequences: false) {
+            for quoteLine in quote.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
                 lines.append("> \(quoteLine)")
             }
             lines.append("")
