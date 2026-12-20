@@ -33,6 +33,14 @@ struct HighlightExporterTests {
         #expect(!markdown.contains("_by"))
     }
 
+    @Test(arguments: ["line one\r\nline two", "line one\rline two"])
+    func quotesWithCarriageReturnsStayQuoted(text: String) {
+        let entries = [ExportEntry(pageIndex: 0, kind: .highlight, color: .yellow, text: text, note: nil, topY: 0)]
+        let markdown = HighlightExporter.markdown(title: "T", author: nil, entries: entries)
+        #expect(markdown.contains("> line one\n> line two"))
+        #expect(!markdown.unicodeScalars.contains("\r"))
+    }
+
     @Test func emptyExportSaysSo() {
         let markdown = HighlightExporter.markdown(title: "Empty", author: nil, entries: [])
         #expect(markdown.contains("_No highlights yet._"))
