@@ -1,6 +1,6 @@
 # Spec Delta: Library-wide Search
 
-Status: built, awaiting review (Checkpoint A)
+Status: implemented
 
 ## Objective
 Find a passage, highlight or note without remembering which book it is in. Implements the deferred "library-wide full-text search" item in [SPEC.md](SPEC.md).

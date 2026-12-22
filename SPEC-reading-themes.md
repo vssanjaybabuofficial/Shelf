@@ -1,6 +1,6 @@
 # Spec Delta: Reading Themes and Focus Mode
 
-Status: proposed
+Status: implemented
 
 ## Objective
 Make long and night-time reading easier on the eyes, and let the page fill the window. Implements the deferred "reading themes and focus mode" item in [SPEC.md](SPEC.md).
@@ -10,9 +10,12 @@ Pages always use the PDF's own colours. The sidebar, inspector and toolbar are h
 
 ## New Behavior
 1. **Themes.** Original, Sepia and Night, in View Options and Settings. The choice applies to every open book and is remembered.
-2. **Night** inverts the whole page, photos included.
+2. **Night** swaps light and dark across the whole page, photos included, but keeps hues, so a yellow highlight stays yellow.
 3. **Page turning.** The curl, the back of the page and the window background follow the theme.
-4. **Focus mode.** One shortcut hides the sidebar, inspector and toolbar. Esc or the same shortcut brings back what was open before.
+4. **Focus mode.** ⇧⌘F hides the sidebar, inspector and toolbar. Esc or the same shortcut brings back what was open before.
+
+## Design Note
+PDFKit draws highlights and text selection in layers above its page tiles, so recolouring inside each page does not reach them. The theme is instead one colour filter over the scrolling viewport, and the page-curl pictures go through the same filter.
 
 ## Success Criteria
 - White paper measures as sepia or near-black in the matching theme, and black text stays readable.
