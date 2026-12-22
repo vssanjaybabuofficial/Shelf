@@ -22,10 +22,10 @@ Source specs: SPEC-library-search.md, SPEC-library-safety.md, SPEC-reading-theme
 - [ ] **Checkpoint B:** all tests pass, you do one backup and restore.
 
 ## C. Reading themes
-- [ ] **11. Theme trial (riskiest part).** Prove sepia and night can be drawn per page, with the page curl, highlights and text selection still right. If not, I stop and bring you options.
-- [ ] **12. Themes.** Original, Sepia and Night in View Options and Settings, remembered across launches. Covers and PDF files never change. Verify: pixel and curl tests.
-- [ ] **13. Focus mode.** One shortcut hides the sidebar, inspector and toolbar; Esc brings back what was open. Verify: state test, manual check.
-- [ ] **Checkpoint C:** full tests, update `SPEC.md` (V1.3) and `README.md`.
+- [x] **11. Theme trial (riskiest part).** Prove sepia and night can be drawn per page, with the page curl, highlights and text selection still right. If not, I stop and bring you options.
+- [x] **12. Themes.** Original, Sepia and Night in View Options and Settings, remembered across launches. Covers and PDF files never change. Verify: pixel and curl tests.
+- [x] **13. Focus mode.** One shortcut hides the sidebar, inspector and toolbar; Esc brings back what was open. Verify: state test, manual check.
+- [x] **Checkpoint C:** full tests, update `SPEC.md` (V1.3) and `README.md`.
 
 ## Decisions
 - Order is A, B, C.

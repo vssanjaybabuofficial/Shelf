@@ -55,7 +55,7 @@
 - [x] 9. Restore
 - [x] 10. Duplicate warning
 - [ ] Checkpoint B: tests green, user does one backup and restore
-- [ ] 11. Theme trial
-- [ ] 12. Themes
-- [ ] 13. Focus mode
-- [ ] Checkpoint C: full tests, SPEC.md V1.3, README.md
+- [x] 11. Theme trial
+- [x] 12. Themes
+- [x] 13. Focus mode
+- [x] Checkpoint C: full tests, SPEC.md V1.3, README.md
