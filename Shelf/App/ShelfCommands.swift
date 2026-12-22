@@ -6,6 +6,8 @@ extension FocusedValues {
 }
 
 struct ShelfCommands: Commands {
+    let launcher: LibraryLauncher
+
     @FocusedValue(\.readerModel) private var reader
     @FocusedValue(\.showImporter) private var showImporter
     @Environment(\.openWindow) private var openWindow
@@ -29,6 +31,13 @@ struct ShelfCommands: Commands {
             .keyboardShortcut("l", modifiers: [.command, .shift])
         }
 
+        CommandGroup(replacing: .importExport) {
+            Button("Back Up Library…") { launcher.presentBackUp() }
+                .disabled(launcher.container == nil || launcher.activity != nil)
+            Button("Restore Library…") { launcher.presentRestore() }
+                .disabled(launcher.activity != nil)
+        }
+
         CommandGroup(replacing: .textEditing) {
             Button("Find in Book…") { reader?.searchFocusRequest += 1 }
                 .keyboardShortcut("f")
@@ -42,6 +51,10 @@ struct ShelfCommands: Commands {
         }
 
         CommandGroup(after: .sidebar) {
+            Divider()
+            Button(reader?.isFocusMode == true ? "Exit Focus Mode" : "Enter Focus Mode") { reader?.toggleFocusMode() }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(reader == nil)
             Divider()
             Button("Zoom In") { reader?.zoomIn() }
                 .keyboardShortcut("=")
@@ -107,7 +120,10 @@ struct ShelfCommands: Commands {
             Button("Next Page") { reader?.nextPage() }
                 .keyboardShortcut("]")
                 .disabled(reader == nil)
-            Button("Go to Page…") { reader?.showGoToPage = true }
+            Button("Go to Page…") {
+                reader?.leaveFocusMode()
+                reader?.showGoToPage = true
+            }
                 .keyboardShortcut("g", modifiers: [.command, .option])
                 .disabled(reader == nil)
         }

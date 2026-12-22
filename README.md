@@ -11,7 +11,10 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 - **Automatic covers:** the first page of each book becomes its cover.
 - **Custom covers:** pick any image, or drop one onto a book. You can switch back to the first page at any time.
 - **Title and author** come from the PDF's metadata, or from the filename if it has none.
-- **Views:** a grid of covers, or a sortable list. Search by title or author. Sort by recently opened, title, author or date added.
+- **Views:** a grid of covers, or a sortable list. Sort by recently opened, title, author or date added.
+- **Search everything:** titles, authors, the text of every page, highlights and notes. Click a result to open the book at that page.
+- **Duplicate warning** when you import a PDF you already have.
+- **Back up and restore** the whole library from the File menu. Restoring keeps your old library folder.
 - **Reading progress** is shown on every book.
 
 ### Sections
@@ -30,6 +33,8 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 - **Home button** (⇧⌘L) takes you back to the library. Your place is saved.
 - Switch the animation and sound on or off, and set the volume, in **Settings (⌘,)** or from the View Options menu. Respects *Reduce Motion*.
 - Book layouts plus continuous-scroll layouts.
+- **Themes:** Original, Sepia and Night, in View Options or Settings. Highlights keep their colours.
+- **Focus mode** (⇧⌘F) hides everything but the page. Press Esc to leave.
 - Page thumbnails, the book's table of contents, find in book (⌘F / ⌘G), and go to page (⌥⌘G).
 
 ### Highlights and notes
@@ -50,6 +55,7 @@ A native macOS app for reading and organizing your PDF books. Import PDFs, get c
 | Toggle bookmark | ⌘D |
 | Find in book / next / previous | ⌘F / ⌘G / ⇧⌘G |
 | Go to page | ⌥⌘G |
+| Focus mode / leave | ⇧⌘F / Esc |
 | Turn page | ← / →, Space / ⇧Space, swipe, ⌘[ / ⌘] |
 | Settings (page turn animation & sound) | ⌘, |
 | Zoom in / out / fit | ⌘= / ⌘- / ⌘0 |
@@ -84,6 +90,8 @@ The unit tests (Swift Testing) cover:
 - deleting books together with their annotations and bookmarks
 - converting selected text into stored annotations
 - Markdown export
+- library search, indexing, backup and restore, and damaged databases
+- reading themes and focus mode
 - the page-curl snapshot, turn direction and animation frames, and the page-turn sound generator
 
 ## How it works
@@ -93,6 +101,7 @@ The unit tests (Swift Testing) cover:
   - `Books/` holds the copied PDFs.
   - `Covers/` holds the cover images.
   - `Library.store` is the database.
+  - `SearchIndex.sqlite` is the search index. It can be rebuilt, so it is not part of a backup.
 - Highlights are saved as page rectangles in the database. They are drawn onto the page when a book is open and never written back into the PDF.
 - **Page curl:** Shelf takes a picture of the visible pages before and after a turn. It then animates Core Image's page-curl-with-shadow effect between the two pictures in a layer that sits on top of the page and redraws on every screen refresh.
 - **Page-turn sound:** made in code from shaped, filtered noise: a swoosh, a paper crinkle, and a soft flap as the page lands. No audio files are bundled.
@@ -109,4 +118,4 @@ SPEC.md       Product spec (V1)
 
 ## Roadmap
 
-Ideas for future versions: EPUB support, iCloud sync, freehand drawing, text recognition for scanned PDFs, reading statistics, and sections inside sections.
+Ideas for future versions: EPUB support, iCloud sync, freehand drawing, text recognition for scanned PDFs, reading statistics, highlight review, and sections inside sections.

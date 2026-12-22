@@ -40,3 +40,22 @@
 - [x] 6. JSONSchemaConverter, MCPModelTool, ToolApproval, companion Ask with tools
 - [x] 7. Voice: VoiceArgumentResolver, Voice settings, read aloud + dictate buttons, mic usage string
 - [x] 8. Fold delta into SPEC.md (V1.2), final build + tests
+
+# V1.3 — Search, safety, themes (details and checks in tasks/plan.md)
+
+- [x] 1. Specs, plan and task list
+- [x] 2. Search index and query
+- [x] 3. Background indexing
+- [x] 4. Results in the library
+- [x] 5. Jump to result
+- [ ] Checkpoint A: tests green, zero warnings, user review
+- [x] 6. Versioned schema
+- [x] 7. Recovery screen
+- [x] 8. Back up
+- [x] 9. Restore
+- [x] 10. Duplicate warning
+- [ ] Checkpoint B: tests green, user does one backup and restore
+- [x] 11. Theme trial
+- [x] 12. Themes
+- [x] 13. Focus mode
+- [x] Checkpoint C: full tests, SPEC.md V1.3, README.md

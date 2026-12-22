@@ -30,6 +30,32 @@ final class ShelfPDFView: PDFView {
     override func layout() {
         super.layout()
         applyFit()
+        applyTheme()
+    }
+
+    var theme = ReadingTheme.original {
+        didSet {
+            guard theme != oldValue else { return }
+            finishTurn()
+            themedView = nil
+            applyTheme()
+        }
+    }
+
+    /// The view the current theme was last applied to. PDFView may replace it.
+    private weak var themedView: NSView?
+
+    /// Filters the scrolling viewport, which holds the page tiles and the highlights and selection
+    /// PDFKit draws over them. It is only ever window-sized, however long the book is.
+    private func applyTheme() {
+        guard let viewport = documentView?.enclosingScrollView?.contentView, viewport !== themedView else { return }
+        themedView = viewport
+        // Original leaves the view exactly as PDFKit made it.
+        guard theme != .original || !viewport.contentFilters.isEmpty else { return }
+        backgroundColor = theme.backgroundColor
+        viewport.wantsLayer = true
+        viewport.layerUsesCoreImageFilters = true
+        viewport.contentFilters = theme.filters
     }
 
     /// Book layouts: scale so the whole page fits. Scroll layouts: fit the width.
@@ -81,7 +107,7 @@ final class ShelfPDFView: PDFView {
         let wantsCurl = animated
             && ReaderPreferences.animatesPageTurns
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let oldSnapshot = wantsCurl ? PageSnapshot.capture(self) : nil
+        let oldSnapshot = wantsCurl ? PageSnapshot.capture(self, theme: theme) : nil
 
         change()
 
@@ -93,7 +119,7 @@ final class ShelfPDFView: PDFView {
         applyFit() // pages can differ in size
         guard let oldSnapshot else { return }
         layoutDocumentView()
-        guard let newSnapshot = PageSnapshot.capture(self) else { return }
+        guard let newSnapshot = PageSnapshot.capture(self, theme: theme) else { return }
         let overlay = PageCurlOverlayView(frame: bounds, from: oldSnapshot, to: newSnapshot, forward: after > before)
         overlay.frame = overlay.frame(inViewBounds: bounds, flipped: isFlipped)
         addSubview(overlay)
@@ -107,6 +133,9 @@ final class ShelfPDFView: PDFView {
         turnOverlay?.finish()
         turnOverlay = nil
     }
+
+    /// Returns true when Esc was used, so it isn't passed on.
+    var onEscape: (() -> Bool)?
 
     var isTurning: Bool { turnOverlay != nil }
 
@@ -230,6 +259,8 @@ final class ShelfPDFView: PDFView {
             turnForward()
         case NSUpArrowFunctionKey where modifiers.isEmpty && pageFitsInView:
             turnBackward()
+        case 0x1B where modifiers.isEmpty:
+            return onEscape?() ?? false
         case 0x20 where modifiers.isEmpty:
             turnForward()
         case 0x20 where modifiers == .shift:

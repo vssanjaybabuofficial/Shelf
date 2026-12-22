@@ -42,6 +42,13 @@ struct LibraryStore {
         return result
     }
 
+    /// Separates PDFs the library already has. Reads files off the main thread.
+    func findDuplicates(in urls: [URL]) async -> (new: [URL], duplicates: [DuplicateImport]) {
+        let books = (try? context.fetch(FetchDescriptor<Book>())) ?? []
+        let library = books.map { DuplicateFinder.LibraryFile(url: documentURL(for: $0), title: $0.title) }
+        return await Task.detached(priority: .userInitiated) { DuplicateFinder.split(urls, against: library) }.value
+    }
+
     // MARK: Covers
 
     func setCustomCover(for book: Book, imageData: Data) throws {

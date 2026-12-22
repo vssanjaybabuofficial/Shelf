@@ -43,6 +43,9 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.libraryPaths) private var paths
     @Environment(\.openWindow) private var openWindow
+    @Environment(LibraryIndexer.self) private var indexer
+    @Environment(LibraryLauncher.self) private var launcher
+    @Environment(ReaderNavigator.self) private var navigator
 
     @Query(sort: \ShelfSection.sortOrder) private var sections: [ShelfSection]
     @Query private var books: [Book]
@@ -59,6 +62,9 @@ struct LibraryView: View {
     @State private var infoBook: Book?
     @State private var bookToDelete: Book?
     @State private var sectionDraft: SectionDraft?
+    @State private var duplicates: [DuplicateImport] = []
+    /// The section that was showing when the duplicates were dropped.
+    @State private var duplicatesSection: ShelfSection?
 
     private var store: LibraryStore { LibraryStore(context: context, paths: paths) }
 
@@ -67,16 +73,20 @@ struct LibraryView: View {
         return sections.first { $0.id == id }
     }
 
-    private var visibleBooks: [Book] {
-        var result: [Book]
-        switch selection ?? .all {
-        case .all: result = books
-        case .recent: result = books.filter { $0.lastOpened != nil }
-        case .unsorted: result = books.filter { $0.sections.isEmpty }
-        case .section(let id): result = books.filter { $0.sections.contains { $0.id == id } }
-        }
+    private var query: String { searchText.trimmingCharacters(in: .whitespaces) }
 
-        let query = searchText.trimmingCharacters(in: .whitespaces)
+    /// Every book in the sidebar selection, before searching.
+    private var booksInSelection: [Book] {
+        switch selection ?? .all {
+        case .all: books
+        case .recent: books.filter { $0.lastOpened != nil }
+        case .unsorted: books.filter { $0.sections.isEmpty }
+        case .section(let id): books.filter { $0.sections.contains { $0.id == id } }
+        }
+    }
+
+    private var visibleBooks: [Book] {
+        var result = booksInSelection
         if !query.isEmpty {
             result = result.filter {
                 $0.title.localizedCaseInsensitiveContains(query)
@@ -148,7 +158,10 @@ struct LibraryView: View {
                     }
                 }
         }
-        .searchable(text: $searchText, placement: .toolbar, prompt: "Search titles and authors")
+        .searchable(text: $searchText, placement: .toolbar, prompt: "Search books, text and notes")
+        .onChange(of: Set(books.map(\.id)), initial: true) {
+            indexer.sync(Dictionary(uniqueKeysWithValues: books.map { ($0.id, paths.bookURL(for: $0.fileName)) }))
+        }
         .toolbar { toolbar }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { importBooks(urls) }
@@ -168,6 +181,23 @@ struct LibraryView: View {
             Button("Remove Book", role: .destructive) { store.delete(book) }
         } message: { _ in
             Text("Shelf's copy of the PDF, its cover, highlights and bookmarks will be deleted. The original file you imported is not affected.")
+        }
+        .onAppear(perform: showLaunchNotice)
+        .sheet(isPresented: .constant(launcher.activity != nil)) {
+            ProgressView(launcher.activity ?? "").padding(40).interactiveDismissDisabled()
+        }
+        .alert(
+            duplicates.count == 1 ? "This book is already in your library" : "\(duplicates.count) books are already in your library",
+            isPresented: Binding(get: { !duplicates.isEmpty }, set: { if !$0 { duplicates = [] } }),
+            presenting: duplicates
+        ) { items in
+            Button(items.count == 1 ? "Skip" : "Skip Duplicates", role: .cancel) { duplicates = [] }
+            Button("Import Anyway") {
+                addBooks(items.map(\.url), to: duplicatesSection)
+                duplicates = []
+            }
+        } message: { items in
+            Text(duplicateMessage(items))
         }
         .alert(
             "Something went wrong",
@@ -190,15 +220,19 @@ struct LibraryView: View {
                 Button("Import PDFs…") { showImporter = true }
                     .buttonStyle(.borderedProminent)
             }
+        } else if !query.isEmpty {
+            LibrarySearchResults(
+                searchText: query,
+                titleMatches: visibleBooks,
+                scope: booksInSelection,
+                actions: actions,
+                openHit: openHit
+            )
         } else if visibleBooks.isEmpty {
-            if !searchText.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            } else {
-                ContentUnavailableView {
-                    Label("No Books Here", systemImage: "tray")
-                } description: {
-                    Text(emptyDescription)
-                }
+            ContentUnavailableView {
+                Label("No Books Here", systemImage: "tray")
+            } description: {
+                Text(emptyDescription)
             }
         } else if layout == .grid {
             LibraryGrid(books: visibleBooks, actions: actions)
@@ -251,9 +285,39 @@ struct LibraryView: View {
 
     // MARK: Actions
 
+    private func openHit(_ book: Book, _ hit: SearchHit) {
+        navigator.request(ReaderTarget(pageIndex: hit.pageIndex, searchText: query, annotationID: hit.annotationID), in: book.id)
+        openWindow(id: WindowID.reader, value: book.id)
+    }
+
     private func importBooks(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let section = currentSection
+        importCount += 1
+        Task {
+            let check = await store.findDuplicates(in: urls)
+            importCount -= 1
+            addBooks(check.new, to: section)
+            if !check.duplicates.isEmpty {
+                duplicates += check.duplicates
+                duplicatesSection = section
+            }
+        }
+    }
+
+    private func showLaunchNotice() {
+        guard let notice = launcher.notice else { return }
+        launcher.notice = nil
+        errorMessages = [notice]
+    }
+
+    private func duplicateMessage(_ items: [DuplicateImport]) -> String {
+        let lines = items.prefix(5).map { "“\($0.url.lastPathComponent)” is the same file as “\($0.existingTitle)”." }
+        return (lines + (items.count > 5 ? ["And \(items.count - 5) more."] : [])).joined(separator: "\n")
+    }
+
+    private func addBooks(_ urls: [URL], to section: ShelfSection?) {
+        guard !urls.isEmpty else { return }
         importCount += 1
         Task {
             let result = await store.importPDFs(at: urls, into: section)

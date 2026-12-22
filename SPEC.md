@@ -1,6 +1,6 @@
-# Spec: Shelf — macOS PDF Book Reader — V1.2
+# Spec: Shelf — macOS PDF Book Reader — V1.3
 
-Status: implemented (V1.2): 103 unit tests green, zero warnings. V1.1 added the on-device Reading Companion; see [SPEC-ai-companion.md](SPEC-ai-companion.md). V1.2 added MCP servers and voice through MCP; see [SPEC-mcp-servers.md](SPEC-mcp-servers.md).
+Status: implemented (V1.3): 144 unit tests green, zero warnings. V1.1 added the on-device Reading Companion; see [SPEC-ai-companion.md](SPEC-ai-companion.md). V1.2 added MCP servers and voice through MCP; see [SPEC-mcp-servers.md](SPEC-mcp-servers.md). V1.3 added library-wide search, library safety, and reading themes with focus mode; see [SPEC-library-search.md](SPEC-library-search.md), [SPEC-library-safety.md](SPEC-library-safety.md) and [SPEC-reading-themes.md](SPEC-reading-themes.md).
 
 ## Context
 `/Users/sanjaybabu/Documents/Shelf` is empty. The user wants a native macOS app to build a personal PDF library: import PDFs, show the first page as the cover automatically (or let the user upload a custom cover), group books into user-defined sections, and read them with full highlighting and annotation. The toolchain is Xcode 27.2, Swift 6.4, and xcodegen (installed).
@@ -11,7 +11,7 @@ Status: implemented (V1.2): 103 unit tests green, zero warnings. V1.1 added the 
 1. **Import:** drag PDFs onto the window, or use the ⌘O file picker (multiple files allowed). Each PDF is copied to `~/Library/Application Support/Shelf/Books/<uuid>.pdf`. The title comes from the PDF metadata, or from the filename if there is none.
 2. **Auto cover:** page 1 is rendered to a PNG thumbnail at about 600px tall and cached as `Covers/<uuid>.png`.
 3. **Manual cover:** from the right-click menu or the Info panel, the user can choose an image (PNG, JPEG or HEIC) or drag one onto the cover. "Reset to first page" brings the auto cover back.
-4. **Library:** a grid of covers with title and progress bar. Search by title or author. Sort by recently opened, title, or date added. A list view is also available.
+4. **Library:** a grid of covers with title and progress bar. Search by title, author, page text, highlights and notes (see 13). Sort by recently opened, title, or date added. A list view is also available.
 5. **Sections:** the sidebar has fixed entries (All Books, Recently Read, Unsorted) plus user sections. The user can create, rename, delete and reorder sections, and pick an SF Symbol and colour for each. Dragging a book onto a section adds it, and one book can be in several sections. Books can also be added or removed through the context menu.
 6. **Reader:** a PDFKit view with single page, two-page or continuous modes, zoom, thumbnails and the PDF outline in the sidebar, find in book (⌘F), and go to page. The app remembers the last page and zoom for each book. Several books can be open in separate windows or tabs.
 7. **Annotations:** select text, then pick Highlight (5 colours), Underline or Strikethrough. Each annotation can carry a note. Clicking an existing markup lets the user edit its colour or note, or delete it. A sidebar tab lists all highlights; clicking one jumps to it.
@@ -33,17 +33,22 @@ Status: implemented (V1.2): 103 unit tests green, zero warnings. V1.1 added the 
     - On macOS 26 or later, the companion's Ask chat can call tools from servers marked "Use with Companion", up to 8 tools. "Ask before each tool call" (on by default) shows Allow Once, Always Allow or Deny before every call. Answers list the tools they used.
     - Settings → Voice picks a **Read aloud** tool and a **Dictate** tool from connected servers. This adds a speaker button to answers, which plays the tool's audio or the audio file it saved, and a microphone button in the question field, which records 16 kHz WAV, sends it to the tool and puts the transcript in the field.
     - Voice works on macOS 15 or later, without Apple Intelligence.
+13. **Library search (V1.3):** the library search field also finds page text, highlights and notes, grouped by book with a snippet and page number. Clicking a result opens the book there and marks the match. Text is indexed on this Mac in the background. Books without searchable text are reported.
+14. **Library safety (V1.3):** File > Back Up Library… and Restore Library…. A restore is checked first, applied at the next launch, and keeps the old library folder. A database that can't be opened shows a recovery screen and is left untouched. Importing an identical PDF offers Skip or Import Anyway.
+15. **Reading themes and focus mode (V1.3):** Original, Sepia and Night for every open book, in View Options and Settings. Night swaps light and dark but keeps highlight hues; photos are inverted too. Focus mode (⇧⌘F) hides the sidebar, inspector and toolbar until Esc.
 
 ## Tech Stack
 - Swift 6.4, SwiftUI app lifecycle, minimum macOS 15, Swift strict concurrency.
 - **PDFKit** (`PDFView`, wrapped in `NSViewRepresentable`) for rendering, text selection, search and thumbnails.
 - **FoundationModels**, on-device `SystemLanguageModel` only. It is weak-linked and gated with `#available(macOS 26, *)`. MCP tools are bridged to it as `Tool`s with runtime `DynamicGenerationSchema`s.
 - **MCP** (Model Context Protocol) client written in-house: JSON-RPC 2.0 over stdio (`Process`) or Streamable HTTP (`URLSession`, SSE), protocol `2025-06-18`. **AVFoundation** plays tool audio and records dictation.
-- **SwiftData** for persistence.
+- **SwiftData** for persistence, with a versioned schema and migration plan.
+- The **SQLite** built into macOS for the FTS5 search index, database checks and consistent backup copies.
 - No third-party dependencies.
 - The project is generated by **xcodegen** from `project.yml`, so no hand-edited `.pbxproj`.
 
 ## Data Model (SwiftData)
+Schema V1 (`LibrarySchemaV1`). Any change to a stored property needs a new schema version and a migration stage.
 ```
 Book:           id, title, author?, fileName, autoCoverFileName, customCoverFileName?,
                 coverVersion, pageCount, lastPageIndex, zoom?, dateAdded, lastOpened?
@@ -53,6 +58,8 @@ BookAnnotation: id, kindRaw(highlight|underline|strikeOut), colorRaw, pageIndex,
                 rectsData (JSON [CGRect] in page space), quotedText, note?, createdAt
 Bookmark:       id, pageIndex, label?, createdAt
 ```
+`SearchIndex.sqlite` sits beside the database. It is a cache, rebuilt from the PDFs when missing or damaged.
+
 At render time, annotations are turned into transient `PDFAnnotation` objects and added to the in-memory `PDFDocument`. They are never saved back to the file.
 
 ## Project Structure
@@ -67,6 +74,9 @@ Shelf/
       CoverService.swift      render first page → PNG; custom cover import
       AnnotationMapper.swift  Annotation <-> PDFAnnotation
       HighlightExporter.swift Markdown export
+      SQLiteDatabase.swift    small wrapper over the system SQLite
+      Search/                 SearchQuery, SearchIndex (FTS5), LibraryIndexer, LibrarySearch
+      Safety/                 LibraryLauncher, LibraryBackup, DuplicateFinder, FileDigest
       Companion/              CompanionContext (page ranges, chunking, prompts),
                               CompanionAvailability, CompanionEngine (on-device model)
       MCP/                    JSONValue, MCPClient (JSON-RPC), MCPTransport + SSEParser,
@@ -122,6 +132,9 @@ Unit tests use Swift Testing (`ShelfTests/`) and an in-memory SwiftData containe
   - the server manager and the companion tool cap
   - tool naming, approval flow, and JSON Schema → `GenerationSchema`
   - voice argument detection and audio-file detection
+- search queries, index, resumable indexing, result grouping and jumps
+- opening older, damaged and truncated databases; backup round trips, bad backups, failed swaps; duplicates
+- themes: contrast, highlight separation, and the live page matching the page curl; focus mode restoring the layout
 
 UI behaviour is checked manually against the success criteria below.
 
@@ -157,14 +170,14 @@ UI behaviour is checked manually against the success criteria below.
 - Writing annotations into the PDF itself, because the user chose database-only storage.
 - Freehand drawing and ink.
 - OCR for scanned PDFs.
-- Text-to-speech.
-- Reading statistics and goals.
+- Automatic backups, and merging a backup into an existing library.
+- Keeping photos natural in the Night theme.
 - Nested sections.
 - Daily highlight review with spaced repetition, which resurfaces highlights and notes so you remember them. It needs review-state fields.
-- Library-wide full-text search across every PDF plus highlights and notes. It needs a background index.
 - Reading sessions, statistics and streaks (time per book, pages per day, time left).
 - Read aloud with sentence-level tracking.
-- Reading themes (sepia, night) and a distraction-free focus mode.
+- Asking the companion questions across the whole library. It can build on the search index.
+- Open With, Spotlight and Shortcuts support.
 
 ## Open Questions
 None blocking. Defaults: minimum macOS 15, app name "Shelf", 5 highlight colours (yellow, green, blue, pink, purple).

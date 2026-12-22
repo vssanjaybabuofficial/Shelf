@@ -105,7 +105,7 @@ final class ReaderModel {
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private var rendered: [UUID: [PDFAnnotation]] = [:]
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var didRestore = false
+    @ObservationIgnored private(set) var didRestore = false
 
     let pageCount: Int
     let outline: [OutlineItem]
@@ -122,6 +122,11 @@ final class ReaderModel {
     var searchIndex = 0
     var searchFocusRequest = 0
     var goHomeRequest = 0
+    var sidebarVisibility = NavigationSplitViewVisibility.automatic
+    /// Set in focus mode: what was showing before, to bring back afterwards.
+    private var layoutBeforeFocus: (sidebar: NavigationSplitViewVisibility, inspector: Bool, toolbar: Bool)?
+    @ObservationIgnored private var toolbarObservation: NSKeyValueObservation?
+    var isFocusMode: Bool { layoutBeforeFocus != nil }
 
     var layout: ReaderLayout {
         didSet {
@@ -170,6 +175,12 @@ final class ReaderModel {
             self?.contextMenuItems(for: hit) ?? []
         }
 
+        pdfView.onEscape = { [weak self] in
+            guard let self, self.isFocusMode else { return false }
+            self.toggleFocusMode()
+            return true
+        }
+
         for annotation in book.annotations { render(annotation) }
 
         let center = NotificationCenter.default
@@ -200,6 +211,7 @@ final class ReaderModel {
     }
 
     func close() {
+        toolbarObservation = nil
         companion.cancel()
         pdfView.finishTurn()
         observers.forEach(NotificationCenter.default.removeObserver)
@@ -224,6 +236,38 @@ final class ReaderModel {
     private func selectionDidChange() {
         let text = pdfView.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         hasSelection = !text.isEmpty
+    }
+
+    // MARK: Focus mode
+
+    /// Hides everything but the page, or brings back what was there.
+    func toggleFocusMode() {
+        let window = pdfView.window
+        if let before = layoutBeforeFocus {
+            layoutBeforeFocus = nil
+            sidebarVisibility = before.sidebar
+            showInspector = before.inspector
+            toolbarObservation = nil
+            window?.toolbar?.isVisible = before.toolbar
+        } else {
+            layoutBeforeFocus = (sidebarVisibility, showInspector, window?.toolbar?.isVisible ?? true)
+            sidebarVisibility = .detailOnly
+            showInspector = false
+            // SwiftUI's toolbarVisibility has no effect on this window, and SwiftUI shows the
+            // toolbar again whenever its items change (every page turn), so keep it hidden.
+            toolbarObservation = window?.observe(\.toolbar?.isVisible, options: [.initial, .new]) { window, _ in
+                MainActor.assumeIsolated {
+                    if window.toolbar?.isVisible == true { window.toolbar?.isVisible = false }
+                }
+            }
+            // Takes the keyboard from the hidden search field, so Esc and the arrows work.
+            pdfView.window?.makeFirstResponder(pdfView)
+        }
+    }
+
+    /// For commands that need the toolbar.
+    func leaveFocusMode() {
+        if isFocusMode { toggleFocusMode() }
     }
 
     // MARK: Navigation
@@ -262,12 +306,7 @@ final class ReaderModel {
         guard let document else { return }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { clearSearch(); return }
-        let results = document.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive])
-        for result in results { result.color = NSColor.systemOrange.withAlphaComponent(0.5) }
-        searchResults = results
-        pdfView.highlightedSelections = results
-        searchIndex = 0
-        showSearchResult()
+        showSearchResults(document.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive]))
     }
 
     func clearSearch() {
@@ -285,6 +324,30 @@ final class ReaderModel {
     func previousResult() {
         guard !searchResults.isEmpty else { return }
         searchIndex = (searchIndex - 1 + searchResults.count) % searchResults.count
+        showSearchResult()
+    }
+
+    /// Goes to a library search result. A highlight or note is selected; page text is marked.
+    func show(_ target: ReaderTarget) {
+        guard let page = document?.page(at: target.pageIndex) else { return }
+        pdfView.finishTurn()
+        if let id = target.annotationID, let annotation = book.annotations.first(where: { $0.id == id }) {
+            reveal(annotation)
+            return
+        }
+        let text = page.string ?? ""
+        let matches = SearchQuery(target.searchText).ranges(in: text).compactMap { page.selection(for: NSRange($0, in: text)) }
+        pdfView.go(to: page)
+        guard !matches.isEmpty else { return }
+        searchText = target.searchText
+        showSearchResults(matches)
+    }
+
+    private func showSearchResults(_ results: [PDFSelection]) {
+        for result in results { result.color = NSColor.systemOrange.withAlphaComponent(0.5) }
+        searchResults = results
+        pdfView.highlightedSelections = results
+        searchIndex = 0
         showSearchResult()
     }
 

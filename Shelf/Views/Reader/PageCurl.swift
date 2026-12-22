@@ -10,9 +10,12 @@ struct PageSnapshot {
     let image: CGImage
     /// The visible pages, in image pixels (origin bottom-left).
     let pageRect: CGRect
+    var theme = ReadingTheme.original
+
+    private static let themeContext = CIContext()
 
     @MainActor
-    static func capture(_ view: PDFView) -> PageSnapshot? {
+    static func capture(_ view: PDFView, theme: ReadingTheme = .original) -> PageSnapshot? {
         let size = view.bounds.size
         let pages = view.visiblePages
         guard size.width >= 1, size.height >= 1, !pages.isEmpty else { return nil }
@@ -36,6 +39,7 @@ struct PageSnapshot {
         context.scaleBy(x: scale, y: scale)
 
         var union = CGRect.null
+        var pageRects: [CGRect] = []
         for page in pages {
             var rect = view.convert(page.bounds(for: view.displayBox), from: page)
             if view.isFlipped { rect.origin.y = size.height - rect.maxY }
@@ -54,11 +58,19 @@ struct PageSnapshot {
             page.draw(with: view.displayBox, to: context)
             context.restoreGState()
             union = union.union(rect)
+            pageRects.append(rect.applying(CGAffineTransform(scaleX: scale, y: scale)))
         }
 
-        guard !union.isNull, let image = context.makeImage() else { return nil }
+        guard !union.isNull, var image = context.makeImage() else { return nil }
+        if theme != .original {
+            // Only the pages change colour, as in the live view; the background is already themed.
+            let plain = CIImage(cgImage: image)
+            let themed = theme.apply(to: plain)
+            let combined = pageRects.reduce(plain) { themed.cropped(to: $1).composited(over: $0) }
+            image = themeContext.createCGImage(combined, from: plain.extent, format: .BGRA8, colorSpace: space) ?? image
+        }
         let pixelRect = CGRect(x: union.minX * scale, y: union.minY * scale, width: union.width * scale, height: union.height * scale)
-        return PageSnapshot(image: image, pageRect: pixelRect)
+        return PageSnapshot(image: image, pageRect: pixelRect, theme: theme)
     }
 }
 
@@ -110,11 +122,11 @@ final class PageCurlOverlayView: NSView {
         // Forward: the old page lifts away to reveal the new one.
         // Backward: the same curl played in reverse, so the previous page settles back down.
         let liftingRect = forward ? old.pageRect : new.pageRect
-        Self.configure(cpuFilter, old: oldImage, new: newImage, forward: forward, liftingRect: liftingRect, pageExtent: pageExtent)
+        Self.configure(cpuFilter, old: oldImage, new: newImage, forward: forward, liftingRect: liftingRect, pageExtent: pageExtent, theme: new.theme)
 
         if let gpuOld = Self.uploaded(oldImage), let gpuNew = Self.uploaded(newImage) {
             let filter = CIFilter.pageCurlWithShadowTransition()
-            Self.configure(filter, old: gpuOld, new: gpuNew, forward: forward, liftingRect: liftingRect, pageExtent: pageExtent)
+            Self.configure(filter, old: gpuOld, new: gpuNew, forward: forward, liftingRect: liftingRect, pageExtent: pageExtent, theme: new.theme)
             // The paper colour is infinite; crop to the window before uploading.
             let fullExtent = newImage.extent
             if let backside = filter.backsideImage.flatMap({ Self.uploaded($0.cropped(to: fullExtent)) }) {
@@ -154,12 +166,12 @@ final class PageCurlOverlayView: NSView {
 
     private static func configure(
         _ filter: CIFilter & CIPageCurlWithShadowTransition,
-        old: CIImage, new: CIImage, forward: Bool, liftingRect: CGRect, pageExtent: CGRect
+        old: CIImage, new: CIImage, forward: Bool, liftingRect: CGRect, pageExtent: CGRect, theme: ReadingTheme
     ) {
         let lifting = forward ? old : new
         filter.inputImage = lifting
         filter.targetImage = forward ? new : old
-        filter.backsideImage = backside(of: lifting, pageRect: liftingRect)
+        filter.backsideImage = backside(of: lifting, pageRect: liftingRect, theme: theme)
         filter.extent = pageExtent
         filter.angle = curlAngle
         filter.radius = Float(max(pageExtent.width * 0.14, 40))
@@ -190,13 +202,13 @@ final class PageCurlOverlayView: NSView {
     }
 
     /// Paper-coloured back of the page with the print showing through faintly, mirrored.
-    private static func backside(of image: CIImage, pageRect: CGRect) -> CIImage {
+    private static func backside(of image: CIImage, pageRect: CGRect, theme: ReadingTheme) -> CIImage {
         let mirror = CGAffineTransform(translationX: 2 * pageRect.midX, y: 0).scaledBy(x: -1, y: 1)
         let showThrough = image.cropped(to: pageRect)
             .transformed(by: mirror)
             .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
             .applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.12)])
-        let paper = CIImage(color: CIColor(red: 0.95, green: 0.94, blue: 0.91))
+        let paper = CIImage(color: theme.paperBackColor)
         return showThrough.composited(over: paper)
     }
 

@@ -8,6 +8,13 @@ struct LibraryPaths: Sendable, Equatable {
     var booksDirectory: URL { root.appending(path: "Books", directoryHint: .isDirectory) }
     var coversDirectory: URL { root.appending(path: "Covers", directoryHint: .isDirectory) }
     var storeURL: URL { root.appending(path: "Library.store") }
+    /// Full-text search cache. Safe to delete; it is rebuilt from the PDFs.
+    var searchIndexURL: URL { root.appending(path: "SearchIndex.sqlite") }
+
+    /// A checked backup waiting to become the library at the next launch.
+    var pendingRestoreURL: URL { sibling("\(root.lastPathComponent) (restoring)") }
+
+    func sibling(_ name: String) -> URL { root.deletingLastPathComponent().appending(path: name, directoryHint: .isDirectory) }
 
     static let `default`: LibraryPaths = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

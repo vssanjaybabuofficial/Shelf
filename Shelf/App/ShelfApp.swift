@@ -3,45 +3,34 @@ import SwiftUI
 
 @main
 struct ShelfApp: App {
-    private let container: ModelContainer
-    private let paths: LibraryPaths
+    @State private var launcher: LibraryLauncher
+    @State private var indexer: LibraryIndexer
+    @State private var navigator = ReaderNavigator()
 
     init() {
         let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         let paths = isTesting
             ? LibraryPaths(root: FileManager.default.temporaryDirectory.appending(path: "ShelfTestHost-\(UUID().uuidString)"))
             : LibraryPaths.default
-        try? paths.ensureDirectories()
-        self.paths = paths
-
-        let configuration = isTesting
-            ? ModelConfiguration(isStoredInMemoryOnly: true)
-            : ModelConfiguration(url: paths.storeURL, cloudKitDatabase: .none)
-        do {
-            container = try ModelContainer(
-                for: Book.self, ShelfSection.self, BookAnnotation.self, Bookmark.self,
-                configurations: configuration
-            )
-        } catch {
-            fatalError("Could not open the Shelf library: \(error)")
-        }
+        _launcher = State(initialValue: LibraryLauncher(paths: paths, inMemory: isTesting))
+        _indexer = State(initialValue: LibraryIndexer(index: SearchIndex(url: paths.searchIndexURL)))
     }
 
     var body: some Scene {
         Window("Shelf", id: WindowID.library) {
-            LibraryView()
+            LibraryGate(launcher: launcher) { LibraryView() }
+                .environment(launcher)
+                .environment(indexer)
+                .environment(navigator)
         }
         .defaultSize(width: 1100, height: 720)
-        .modelContainer(container)
-        .environment(\.libraryPaths, paths)
-        .commands { ShelfCommands() }
+        .commands { ShelfCommands(launcher: launcher) }
 
         WindowGroup("Reader", id: WindowID.reader, for: UUID.self) { $bookID in
-            ReaderWindow(bookID: bookID)
+            LibraryGate(launcher: launcher) { ReaderWindow(bookID: bookID) }
+                .environment(navigator)
         }
         .defaultSize(width: 1100, height: 850)
-        .modelContainer(container)
-        .environment(\.libraryPaths, paths)
 
         Settings {
             SettingsView()

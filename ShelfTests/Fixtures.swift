@@ -47,9 +47,6 @@ enum Fixtures {
 
     @MainActor
     static func makeContainer() throws -> ModelContainer {
-        try ModelContainer(
-            for: Book.self, ShelfSection.self, BookAnnotation.self, Bookmark.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        try LibraryDatabase.inMemory()
     }
 }

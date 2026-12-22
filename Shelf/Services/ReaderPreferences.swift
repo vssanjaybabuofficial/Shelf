@@ -5,6 +5,7 @@ enum ReaderPreferences {
     static let animationKey = "pageTurnAnimation"
     static let soundKey = "pageTurnSound"
     static let volumeKey = "pageTurnVolume"
+    static let themeKey = "readingTheme"
 
     static var animatesPageTurns: Bool { UserDefaults.standard.object(forKey: animationKey) as? Bool ?? true }
     static var playsPageTurnSound: Bool { UserDefaults.standard.object(forKey: soundKey) as? Bool ?? true }
