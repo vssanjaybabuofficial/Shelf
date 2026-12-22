@@ -122,6 +122,11 @@ final class ReaderModel {
     var searchIndex = 0
     var searchFocusRequest = 0
     var goHomeRequest = 0
+    var sidebarVisibility = NavigationSplitViewVisibility.automatic
+    /// Set in focus mode: what was showing before, to bring back afterwards.
+    private var layoutBeforeFocus: (sidebar: NavigationSplitViewVisibility, inspector: Bool, toolbar: Bool)?
+    @ObservationIgnored private var toolbarObservation: NSKeyValueObservation?
+    var isFocusMode: Bool { layoutBeforeFocus != nil }
 
     var layout: ReaderLayout {
         didSet {
@@ -170,6 +175,12 @@ final class ReaderModel {
             self?.contextMenuItems(for: hit) ?? []
         }
 
+        pdfView.onEscape = { [weak self] in
+            guard let self, self.isFocusMode else { return false }
+            self.toggleFocusMode()
+            return true
+        }
+
         for annotation in book.annotations { render(annotation) }
 
         let center = NotificationCenter.default
@@ -200,6 +211,7 @@ final class ReaderModel {
     }
 
     func close() {
+        toolbarObservation = nil
         companion.cancel()
         pdfView.finishTurn()
         observers.forEach(NotificationCenter.default.removeObserver)
@@ -224,6 +236,38 @@ final class ReaderModel {
     private func selectionDidChange() {
         let text = pdfView.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         hasSelection = !text.isEmpty
+    }
+
+    // MARK: Focus mode
+
+    /// Hides everything but the page, or brings back what was there.
+    func toggleFocusMode() {
+        let window = pdfView.window
+        if let before = layoutBeforeFocus {
+            layoutBeforeFocus = nil
+            sidebarVisibility = before.sidebar
+            showInspector = before.inspector
+            toolbarObservation = nil
+            window?.toolbar?.isVisible = before.toolbar
+        } else {
+            layoutBeforeFocus = (sidebarVisibility, showInspector, window?.toolbar?.isVisible ?? true)
+            sidebarVisibility = .detailOnly
+            showInspector = false
+            // SwiftUI's toolbarVisibility has no effect on this window, and SwiftUI shows the
+            // toolbar again whenever its items change (every page turn), so keep it hidden.
+            toolbarObservation = window?.observe(\.toolbar?.isVisible, options: [.initial, .new]) { window, _ in
+                MainActor.assumeIsolated {
+                    if window.toolbar?.isVisible == true { window.toolbar?.isVisible = false }
+                }
+            }
+            // Takes the keyboard from the hidden search field, so Esc and the arrows work.
+            pdfView.window?.makeFirstResponder(pdfView)
+        }
+    }
+
+    /// For commands that need the toolbar.
+    func leaveFocusMode() {
+        if isFocusMode { toggleFocusMode() }
     }
 
     // MARK: Navigation

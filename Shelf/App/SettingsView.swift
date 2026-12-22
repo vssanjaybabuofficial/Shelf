@@ -21,6 +21,9 @@ struct ReadingSettingsView: View {
 
     var body: some View {
         Form {
+            Section("Page Colours") {
+                ReadingThemePicker()
+            }
             Section {
                 Toggle("Animate page turns", isOn: $animates)
                 Toggle("Play page-turn sound", isOn: $playsSound)

@@ -52,6 +52,10 @@ struct ShelfCommands: Commands {
 
         CommandGroup(after: .sidebar) {
             Divider()
+            Button(reader?.isFocusMode == true ? "Exit Focus Mode" : "Enter Focus Mode") { reader?.toggleFocusMode() }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(reader == nil)
+            Divider()
             Button("Zoom In") { reader?.zoomIn() }
                 .keyboardShortcut("=")
                 .disabled(reader == nil)
@@ -116,7 +120,10 @@ struct ShelfCommands: Commands {
             Button("Next Page") { reader?.nextPage() }
                 .keyboardShortcut("]")
                 .disabled(reader == nil)
-            Button("Go to Page…") { reader?.showGoToPage = true }
+            Button("Go to Page…") {
+                reader?.leaveFocusMode()
+                reader?.showGoToPage = true
+            }
                 .keyboardShortcut("g", modifiers: [.command, .option])
                 .disabled(reader == nil)
         }

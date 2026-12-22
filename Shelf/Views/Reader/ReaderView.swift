@@ -53,9 +53,10 @@ struct ReaderView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(ReaderNavigator.self) private var navigator
+    @AppStorage(ReaderPreferences.themeKey) private var theme: ReadingTheme = .original
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $model.sidebarVisibility) {
             ReaderSidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {
@@ -84,7 +85,12 @@ struct ReaderView: View {
         .onChange(of: model.searchText) { _, text in
             if text.isEmpty { model.clearSearch() }
         }
-        .onChange(of: model.searchFocusRequest) { searchFocused = true }
+        .onChange(of: model.searchFocusRequest) {
+            model.leaveFocusMode()
+            // The field is back in the window on the next update.
+            Task { searchFocused = true }
+        }
+        .onChange(of: theme, initial: true) { model.pdfView.theme = theme }
         .focusedSceneValue(\.readerModel, model)
         .task {
             // Let PDFView lay out before jumping to the saved page.
@@ -234,6 +240,10 @@ private struct ReaderToolbar: ToolbarContent {
                 }
                 .pickerStyle(.inline)
                 Divider()
+                ReadingThemePicker()
+                    .pickerStyle(.inline)
+                Button("Focus Mode") { model.toggleFocusMode() }
+                Divider()
                 PageTurnToggles()
                 Divider()
                 Button("Zoom In") { model.zoomIn() }
@@ -242,7 +252,7 @@ private struct ReaderToolbar: ToolbarContent {
             } label: {
                 Label("View Options", systemImage: "doc.viewfinder")
             }
-            .help("Page layout and zoom")
+            .help("Page layout, theme and zoom")
 
             if CompanionAvailability.isSupportedOS {
                 Button { model.toggleCompanion() } label: {
@@ -293,6 +303,19 @@ private struct GoToPageView: View {
               (1...max(model.pageCount, 1)).contains(number) else { return }
         model.go(toPage: number - 1)
         model.showGoToPage = false
+    }
+}
+
+/// Used in View Options and Settings. Applies to every open book.
+struct ReadingThemePicker: View {
+    @AppStorage(ReaderPreferences.themeKey) private var theme: ReadingTheme = .original
+
+    var body: some View {
+        Picker("Theme", selection: $theme) {
+            ForEach(ReadingTheme.allCases) { theme in
+                Label(theme.label, systemImage: theme.symbol).tag(theme)
+            }
+        }
     }
 }
 
