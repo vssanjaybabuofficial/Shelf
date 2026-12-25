@@ -2,7 +2,7 @@
 
 A native macOS app for reading and organizing your PDF books. Import PDFs, get covers made automatically, sort books into your own sections, and highlight, underline and add notes as you read. Everything stays on your Mac.
 
-![Platform](https://img.shields.io/badge/platform-macOS%2015%2B-lightgrey) ![Swift](https://img.shields.io/badge/Swift-6-orange) ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI%20%2B%20PDFKit-blue)
+[![Tests](https://github.com/vssanjaybabuofficial/Shelf/actions/workflows/tests.yml/badge.svg)](https://github.com/vssanjaybabuofficial/Shelf/actions/workflows/tests.yml) ![Platform](https://img.shields.io/badge/platform-macOS%2015%2B-lightgrey) ![Swift](https://img.shields.io/badge/Swift-6-orange) ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI%20%2B%20PDFKit-blue)
 
 ## Features
 
